@@ -155,8 +155,7 @@ class SetPartTransform extends Command:
 		_yaw_deg = yaw_deg
 
 	func apply(project: Project) -> String:
-		var probe := {"slot": _slot, "part_id": "x", "colour": "#FFFFFF", "scale_pct": _scale_pct, "yaw_deg": _yaw_deg}
-		var err := Character.validate_part(probe)
+		var err := Character.validate_transform(_scale_pct, _yaw_deg)
 		if err != "":
 			return err
 		if not project.characters.has(_character_id):

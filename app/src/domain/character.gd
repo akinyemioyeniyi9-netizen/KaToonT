@@ -56,15 +56,19 @@ static func validate_part(p: Variant) -> String:
 	var colour: Variant = p.get("colour")
 	if typeof(colour) != TYPE_STRING or not (colour as String).is_valid_html_color():
 		return "part colour is invalid"
-	for key: String in ["scale_pct", "yaw_deg"]:
-		if p.has(key):
-			var v: Variant = Validation.as_int(p[key])
-			if v == null:
-				return "part %s is not a whole number" % key
-			var lo := Validation.SCALE_PCT_MIN if key == "scale_pct" else Validation.YAW_DEG_MIN
-			var hi := Validation.SCALE_PCT_MAX if key == "scale_pct" else Validation.YAW_DEG_MAX
-			if v < lo or v > hi:
-				return "part %s is outside %d to %d" % [key, lo, hi]
+	return validate_transform(p.get("scale_pct", 100), p.get("yaw_deg", 0))
+
+
+## Size (per cent) and turn (degrees) must be whole numbers within the limits.
+static func validate_transform(scale_pct: Variant, yaw_deg: Variant) -> String:
+	var s: Variant = Validation.as_int(scale_pct)
+	var y: Variant = Validation.as_int(yaw_deg)
+	if s == null or y == null:
+		return "part size or turn is not a whole number"
+	if s < Validation.SCALE_PCT_MIN or s > Validation.SCALE_PCT_MAX:
+		return "part size is outside %d to %d per cent" % [Validation.SCALE_PCT_MIN, Validation.SCALE_PCT_MAX]
+	if y < Validation.YAW_DEG_MIN or y > Validation.YAW_DEG_MAX:
+		return "part turn is outside %d to %d degrees" % [Validation.YAW_DEG_MIN, Validation.YAW_DEG_MAX]
 	return ""
 
 
