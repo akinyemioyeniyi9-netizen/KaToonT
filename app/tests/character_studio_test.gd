@@ -143,7 +143,7 @@ func test_picking_a_part_type_frames_the_camera_on_it() -> void:
 	s.select_slot("tail")
 	assert_float(s.stage.orbit_deg).is_greater(120.0)  # looks at his back
 	s.select_slot("body")
-	assert_float(s.stage.frame_scale).is_equal(1.0)
+	assert_float(s.stage.frame_scale).is_greater(1.0)  # whole Kato
 	assert_float(s.stage.orbit_deg).is_equal(0.0)
 
 
