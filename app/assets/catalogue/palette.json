@@ -1,0 +1,320 @@
+{
+  "schemaVersion": 1,
+  "note": "48 preset colours in six groups (KAT-002 AC-F02.6). Data, not interface styling.",
+  "groups": [
+    {
+      "id": "basic",
+      "name": "Basic"
+    },
+    {
+      "id": "vibrant",
+      "name": "Vibrant"
+    },
+    {
+      "id": "pastel",
+      "name": "Pastel"
+    },
+    {
+      "id": "skin",
+      "name": "Skin tones"
+    },
+    {
+      "id": "nature",
+      "name": "Nature"
+    },
+    {
+      "id": "neutral",
+      "name": "Neutral"
+    }
+  ],
+  "colours": [
+    {
+      "id": "colour.red",
+      "name": "Red",
+      "group": "basic",
+      "hex": "#E53935"
+    },
+    {
+      "id": "colour.orange",
+      "name": "Orange",
+      "group": "basic",
+      "hex": "#FB8C00"
+    },
+    {
+      "id": "colour.yellow",
+      "name": "Yellow",
+      "group": "basic",
+      "hex": "#FDD835"
+    },
+    {
+      "id": "colour.green",
+      "name": "Green",
+      "group": "basic",
+      "hex": "#43A047"
+    },
+    {
+      "id": "colour.blue",
+      "name": "Blue",
+      "group": "basic",
+      "hex": "#1E88E5"
+    },
+    {
+      "id": "colour.purple",
+      "name": "Purple",
+      "group": "basic",
+      "hex": "#8E24AA"
+    },
+    {
+      "id": "colour.black",
+      "name": "Black",
+      "group": "basic",
+      "hex": "#212121"
+    },
+    {
+      "id": "colour.white",
+      "name": "White",
+      "group": "basic",
+      "hex": "#FFFFFF"
+    },
+    {
+      "id": "colour.hot-pink",
+      "name": "Hot pink",
+      "group": "vibrant",
+      "hex": "#FF2D87"
+    },
+    {
+      "id": "colour.electric-blue",
+      "name": "Electric blue",
+      "group": "vibrant",
+      "hex": "#2979FF"
+    },
+    {
+      "id": "colour.lime",
+      "name": "Lime",
+      "group": "vibrant",
+      "hex": "#76FF03"
+    },
+    {
+      "id": "colour.tangerine",
+      "name": "Tangerine",
+      "group": "vibrant",
+      "hex": "#FF6D00"
+    },
+    {
+      "id": "colour.turquoise",
+      "name": "Turquoise",
+      "group": "vibrant",
+      "hex": "#00E5CC"
+    },
+    {
+      "id": "colour.violet",
+      "name": "Violet",
+      "group": "vibrant",
+      "hex": "#7C4DFF"
+    },
+    {
+      "id": "colour.sunshine",
+      "name": "Sunshine",
+      "group": "vibrant",
+      "hex": "#FFEA00"
+    },
+    {
+      "id": "colour.cherry",
+      "name": "Cherry",
+      "group": "vibrant",
+      "hex": "#FF1744"
+    },
+    {
+      "id": "colour.blush",
+      "name": "Blush",
+      "group": "pastel",
+      "hex": "#FFC1D4"
+    },
+    {
+      "id": "colour.peach",
+      "name": "Peach",
+      "group": "pastel",
+      "hex": "#FFD3B0"
+    },
+    {
+      "id": "colour.butter",
+      "name": "Butter",
+      "group": "pastel",
+      "hex": "#FFF1A8"
+    },
+    {
+      "id": "colour.mint",
+      "name": "Mint",
+      "group": "pastel",
+      "hex": "#BDF2D5"
+    },
+    {
+      "id": "colour.sky",
+      "name": "Sky",
+      "group": "pastel",
+      "hex": "#B5DEFF"
+    },
+    {
+      "id": "colour.lavender",
+      "name": "Lavender",
+      "group": "pastel",
+      "hex": "#D5C6FF"
+    },
+    {
+      "id": "colour.lilac",
+      "name": "Lilac",
+      "group": "pastel",
+      "hex": "#E8C5F5"
+    },
+    {
+      "id": "colour.powder",
+      "name": "Powder",
+      "group": "pastel",
+      "hex": "#CDEFF2"
+    },
+    {
+      "id": "colour.porcelain",
+      "name": "Porcelain",
+      "group": "skin",
+      "hex": "#FFDFC4"
+    },
+    {
+      "id": "colour.sand",
+      "name": "Sand",
+      "group": "skin",
+      "hex": "#F1C27D"
+    },
+    {
+      "id": "colour.honey",
+      "name": "Honey",
+      "group": "skin",
+      "hex": "#E0AC69"
+    },
+    {
+      "id": "colour.caramel",
+      "name": "Caramel",
+      "group": "skin",
+      "hex": "#C68642"
+    },
+    {
+      "id": "colour.chestnut",
+      "name": "Chestnut",
+      "group": "skin",
+      "hex": "#8D5524"
+    },
+    {
+      "id": "colour.cocoa",
+      "name": "Cocoa",
+      "group": "skin",
+      "hex": "#6B4226"
+    },
+    {
+      "id": "colour.espresso",
+      "name": "Espresso",
+      "group": "skin",
+      "hex": "#4A2C17"
+    },
+    {
+      "id": "colour.rose-beige",
+      "name": "Rose beige",
+      "group": "skin",
+      "hex": "#F3C6B4"
+    },
+    {
+      "id": "colour.forest",
+      "name": "Forest",
+      "group": "nature",
+      "hex": "#2E7D32"
+    },
+    {
+      "id": "colour.moss",
+      "name": "Moss",
+      "group": "nature",
+      "hex": "#8BA84A"
+    },
+    {
+      "id": "colour.ocean",
+      "name": "Ocean",
+      "group": "nature",
+      "hex": "#0277BD"
+    },
+    {
+      "id": "colour.dune",
+      "name": "Dune",
+      "group": "nature",
+      "hex": "#E6C98F"
+    },
+    {
+      "id": "colour.soil",
+      "name": "Soil",
+      "group": "nature",
+      "hex": "#795548"
+    },
+    {
+      "id": "colour.sunset",
+      "name": "Sunset",
+      "group": "nature",
+      "hex": "#FF8A65"
+    },
+    {
+      "id": "colour.berry",
+      "name": "Berry",
+      "group": "nature",
+      "hex": "#AD1457"
+    },
+    {
+      "id": "colour.sea-foam",
+      "name": "Sea foam",
+      "group": "nature",
+      "hex": "#80CBC4"
+    },
+    {
+      "id": "colour.snow",
+      "name": "Snow",
+      "group": "neutral",
+      "hex": "#F5F5F5"
+    },
+    {
+      "id": "colour.cloud",
+      "name": "Cloud",
+      "group": "neutral",
+      "hex": "#E0E0E0"
+    },
+    {
+      "id": "colour.silver",
+      "name": "Silver",
+      "group": "neutral",
+      "hex": "#BDBDBD"
+    },
+    {
+      "id": "colour.ash",
+      "name": "Ash",
+      "group": "neutral",
+      "hex": "#9E9E9E"
+    },
+    {
+      "id": "colour.slate",
+      "name": "Slate",
+      "group": "neutral",
+      "hex": "#616161"
+    },
+    {
+      "id": "colour.charcoal",
+      "name": "Charcoal",
+      "group": "neutral",
+      "hex": "#424242"
+    },
+    {
+      "id": "colour.midnight",
+      "name": "Midnight",
+      "group": "neutral",
+      "hex": "#263238"
+    },
+    {
+      "id": "colour.warm-grey",
+      "name": "Warm grey",
+      "group": "neutral",
+      "hex": "#A1887F"
+    }
+  ]
+}

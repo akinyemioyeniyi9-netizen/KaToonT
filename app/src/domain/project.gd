@@ -4,12 +4,13 @@ extends RefCounted
 ## and are never saved. Every entity carries schemaVersion; unknown future
 ## versions are rejected without touching anything (AC-F12.6).
 
-const SCHEMA_VERSION := 1
+const SCHEMA_VERSION := 2
 
 var id: String
 var name: String
 var revision: int = 0
 var characters: Dictionary = {}  ## id -> Character, insertion ordered
+var shapes: Array[ShapeItem] = []  ## the shape board, bottom layer first (schema 2)
 
 
 func _init(p_id: String = "", p_name: String = "") -> void:
@@ -21,8 +22,12 @@ func to_dict() -> Dictionary:
 	var chars: Array = []
 	for c: Character in characters.values():
 		chars.append(c.to_dict())
+	var items: Array = []
+	for item in shapes:
+		items.append(item.to_dict())
 	return {
 		"schemaVersion": SCHEMA_VERSION,
+		"shapes": items,
 		"id": id,
 		"name": name,
 		"revision": revision,
@@ -39,6 +44,8 @@ func snapshot() -> Project:
 	p.revision = revision
 	for key: String in characters:
 		p.characters[key] = (characters[key] as Character).duplicate_deep()
+	for item in shapes:
+		p.shapes.append(item.duplicate_deep())
 	return p
 
 
@@ -74,6 +81,19 @@ static func from_dict(d: Variant) -> Dictionary:
 		if project.characters.has(c.id):
 			return _fail("duplicate character id " + c.id, "malformed")
 		project.characters[c.id] = c
+	var raw_shapes: Variant = migrated.get("shapes", [])
+	if typeof(raw_shapes) != TYPE_ARRAY or raw_shapes.size() > Validation.MAX_SHAPES:
+		return _fail("shapes are invalid", "malformed")
+	var seen := {}
+	for entry: Variant in raw_shapes:
+		var sr := ShapeItem.from_dict(entry)
+		if not sr["ok"]:
+			return _fail(sr["error"], "malformed")
+		var item: ShapeItem = sr["value"]
+		if seen.has(item.id):
+			return _fail("duplicate shape id " + item.id, "malformed")
+		seen[item.id] = true
+		project.shapes.append(item)
 	return {"ok": true, "value": project, "error": "", "code": ""}
 
 

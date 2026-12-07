@@ -30,7 +30,7 @@ var last_feedback: StringName = &""
 
 var _stage_area: StageDropArea
 var _tray: HFlowContainer
-var _slot_tabs: KuiSegmented
+var _slot_tabs: KuiChoices
 var _slots: Array[String] = []
 var _swatches: Array[Button] = []
 var _undo: KuiButton
@@ -142,7 +142,7 @@ func _build_card(card: KuiCard) -> void:
 	var labels: Array[String] = ["Body"]
 	for s in _slots:
 		labels.append(s.capitalize())
-	_slot_tabs = KuiSegmented.new()
+	_slot_tabs = KuiChoices.new()
 	_slot_tabs.setup("Part", labels, "studio.slot", 0 if slot == "body" else maxi(0, _slots.find(slot)) + 1)
 	_slot_tabs.chosen.connect(func(i: int, _v: String) -> void: select_slot("body" if i == 0 else _slots[i - 1]))
 	box.add_child(_slot_tabs)
