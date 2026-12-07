@@ -13,6 +13,7 @@ const SETTINGS := &"settings"
 const STUDIO := &"studio"
 const CHARACTER := &"character"
 const SHAPES := &"shapes"
+const OBJECTS := &"objects"
 
 var settings: UserSettings
 var brand: BrandRuntime
@@ -20,6 +21,7 @@ var current: StringName = HOME
 var proof: AssemblyProof
 var character_studio: CharacterStudio
 var shapes_studio: ShapesStudio
+var object_studio: ObjectStudio
 var _studio_checks: KuiButton
 
 var _screens: Dictionary = {}
@@ -53,6 +55,7 @@ func _ready() -> void:
 	_screens[STUDIO] = _build_studio()
 	_screens[CHARACTER] = _build_character_studio()
 	_screens[SHAPES] = _build_shapes_studio()
+	_screens[OBJECTS] = _build_object_studio()
 	for s: Control in _screens.values():
 		s.visible = false
 		add_child(s)
@@ -168,6 +171,7 @@ func _build_home() -> Control:
 	tag.add_theme_color_override(&"font_color", Tokens.COLOR_THEME_DARK_TEXT_SECONDARY)
 	box.add_child(tag)
 	box.add_child(_nav_button(Strings.t("home.play"), "shell.play", KuiButton.Style.PRIMARY, CHARACTER))
+	box.add_child(_nav_button(Strings.t("home.objects"), "shell.objects", KuiButton.Style.SECONDARY, OBJECTS))
 	box.add_child(_nav_button(Strings.t("home.shapes"), "shell.shapes", KuiButton.Style.SECONDARY, SHAPES))
 	_home_mode = Label.new()
 	_home_mode.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -396,6 +400,24 @@ func _build_shapes_studio() -> Control:
 	back_button.style = KuiButton.Style.SECONDARY
 	back_button.text = Strings.t("nav.back")
 	Kui.identify(back_button, Strings.t("nav.back"), "shell.shapes.back")
+	back_button.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+	back_button.offset_left = Tokens.SPACE_4
+	back_button.offset_top = Tokens.SPACE_4
+	back_button.pressed.connect(back)
+	holder.add_child(back_button)
+	return holder
+
+
+func _build_object_studio() -> Control:
+	var holder := Control.new()
+	holder.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	object_studio = ObjectStudio.new()
+	object_studio.name = "ObjectStudio"
+	holder.add_child(object_studio)
+	var back_button := KuiButton.new()
+	back_button.style = KuiButton.Style.SECONDARY
+	back_button.text = Strings.t("nav.back")
+	Kui.identify(back_button, Strings.t("nav.back"), "shell.objects.back")
 	back_button.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
 	back_button.offset_left = Tokens.SPACE_4
 	back_button.offset_top = Tokens.SPACE_4

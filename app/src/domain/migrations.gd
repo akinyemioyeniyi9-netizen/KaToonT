@@ -12,6 +12,8 @@ static func migrate(d: Dictionary, from_version: int) -> Dictionary:
 		match version:
 			1:
 				out["shapes"] = []  # schema 2 adds the shape board
+			2:
+				out["objects"] = []  # schema 3 adds the object library
 			_:
 				push_error("no migration from schema %d" % version)
 				break

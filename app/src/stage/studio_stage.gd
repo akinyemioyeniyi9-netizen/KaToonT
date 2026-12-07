@@ -15,23 +15,28 @@ var contact: MeshInstance3D
 const KATO_CENTRE := Vector3(0, 1.15, 0)
 
 
-func _init(p_kato: KatoView = null) -> void:
-	kato = p_kato if p_kato != null else KatoView.new()
+var with_kato := true  ## false for the Object Studio (no Kato; frame_to brings the camera close)
+
+
+func _init(p_kato: KatoView = null, p_with_kato := true) -> void:
+	with_kato = p_with_kato
+	kato = p_kato if p_kato != null else (KatoView.new() if p_with_kato else null)
 
 
 func _ready() -> void:
 	_build_environment()
 	_build_lights()
 	_build_floor()
-	add_child(kato)
+	if with_kato:
+		add_child(kato)
 	camera = Camera3D.new()
 	camera.name = "Camera"
 	camera.fov = 34.0
-	camera.position = Vector3(0.8, 1.9, 6.6)
 	add_child(camera)
-	camera.look_at(KATO_CENTRE + Vector3(0, 0.05, 0))
+	_set_orbit(orbit_deg)
 	camera.current = true
-	kato.set_rim_colour(BrandSettings.mode_colour())
+	if with_kato:
+		kato.set_rim_colour(BrandSettings.mode_colour())
 
 
 func _build_environment() -> void:
