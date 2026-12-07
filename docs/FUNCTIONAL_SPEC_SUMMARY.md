@@ -1,6 +1,9 @@
-# Functional specification summary (KAT-002 V2.0)
+# Functional specification summary (KAT-002 V2.1)
 
-Build-time cheat sheet. The controlled source is KAT-002 V2.0 in the KaToonT V2 Drive folder (draft for Sponsor approval, 7 December 2026). If this file and KAT-001 V2.0 disagree, the mandate wins. Every test is NOT TESTED until evidence is recorded; never claim a pass that did not run.
+Build-time cheat sheet. The controlled source is KAT-002 V2.1 in the KaToonT V2 Drive folder (approved 7 December 2026; V2.1 approves F14 to F16 as launch requirements). If this file and KAT-001 V2.1 disagree, the mandate wins. Every test is NOT TESTED until evidence is recorded; never claim a pass that did not run.
+
+## Launch scope
+F14 guided first run (PR-16), F15 starter templates (PR-24) and F16 parent area (PR-37) are approved launch requirements (OA, 7 December 2026), not proposals.
 
 ## Guiding principle
 A simplified, accessible version of a professional 3D animation production environment; no modelling or animation skills needed. Studios: Character F01, Object F03, Animation F07, Scene F06, Movie F09, Sound F13, My Creations F12.
