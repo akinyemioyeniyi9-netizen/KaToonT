@@ -821,7 +821,7 @@ def render(path: Path, res: int = 768, samples: int = 64, transparent: bool = Fa
 
 
 # --------------------------------------------------------------------------- #
-# Rig: one shared armature (20 bones; budget 64) with a hat socket
+# Rig: one shared armature (21 bones; budget 64) with a hat socket
 # --------------------------------------------------------------------------- #
 
 BODY_DEFORM = ["body", "chest", "head", "arm.L", "hand.L", "arm.R", "hand.R", "foot.L", "foot.R"]
@@ -867,6 +867,11 @@ def build_rig(k: dict) -> bpy.types.Object:
         bone(f"arm.{side}", (0.46 * s, -0.02, 1.0), (0.66 * s, -0.05, 0.78), "chest")
         bone(f"hand.{side}", (0.66 * s, -0.05, 0.78), (0.82 * s, -0.09, 0.50), f"arm.{side}")
         bone(f"foot.{side}", (0.27 * s, -0.02, 0.22), (0.27 * s, -0.30, 0.10), "root")
+    # Head crest (the three curls): its own bone so it can follow through.
+    tv = k["extra"]["tuft"].data.vertices
+    tc = sum((v.co for v in tv), Vector()) / len(tv)
+    tb = Vector((tc.x, tc.y, min(v.co.z for v in tv)))
+    bone("tuft", tb, tb + Vector((0, -0.03, 0.16)), "head")
     tl = sum((v.co for v in k["extra"]["tail"].data.vertices), Vector()) / len(k["extra"]["tail"].data.vertices)
     bone("tail", tl - Vector((0, 0.08, 0)), tl + Vector((0, 0.10, 0.02)), "body")
     bpy.ops.object.mode_set(mode="OBJECT")
@@ -901,6 +906,34 @@ def _transfer_weights(dst: bpy.types.Object, src: bpy.types.Object, rig) -> None
     _armature_modifier(dst, rig)
 
 
+# Heat weights let the arms reach up the sides of the head, so raising an arm
+# pulled the skin under the ear away from it (seen on the Say hello wave).
+# Arm and hand influence fades out between these heights (metres).
+ARM_WEIGHT_FULL_BELOW = 1.05
+ARM_WEIGHT_NONE_ABOVE = 1.66
+
+
+def _confine_arm_weights(body: bpy.types.Object) -> None:
+    arm_groups = {vg.index for vg in body.vertex_groups if vg.name.split(".")[0] in ("arm", "hand")}
+    span = ARM_WEIGHT_NONE_ABOVE - ARM_WEIGHT_FULL_BELOW
+    for v in body.data.vertices:
+        u = max(0.0, min(1.0, (ARM_WEIGHT_NONE_ABOVE - v.co.z) / span))
+        keep = u * u * (3 - 2 * u)
+        if keep >= 1.0:
+            continue
+        arm = [g for g in v.groups if g.group in arm_groups]
+        rest = [g for g in v.groups if g.group not in arm_groups]
+        if not arm or not rest:
+            continue
+        removed = sum(g.weight for g in arm) * (1 - keep)
+        for g in arm:
+            g.weight *= keep
+        others = sum(g.weight for g in rest)
+        for g in rest:
+            g.weight += removed * g.weight / others
+    bpy.ops.object.vertex_group_clean(group_select_mode="ALL", limit=0.0)
+
+
 def skin(k: dict, rig: bpy.types.Object) -> None:
     body = k["body"]
     arm = rig.data
@@ -917,6 +950,7 @@ def skin(k: dict, rig: bpy.types.Object) -> None:
     activate(body)
     bpy.ops.object.vertex_group_limit_total(group_select_mode="ALL", limit=4)
     bpy.ops.object.vertex_group_normalize_all(group_select_mode="ALL", lock_active=False)
+    _confine_arm_weights(body)
     unweighted = [v.index for v in body.data.vertices if not v.groups]
     if unweighted:
         raise RuntimeError(f"{len(unweighted)} body vertices have no weights")
@@ -931,7 +965,7 @@ def skin(k: dict, rig: bpy.types.Object) -> None:
     _transfer_weights(k["face"]["mouth"], body, rig)
     for o in k["belly"]:
         _transfer_weights(o, body, rig)
-    _rigid(k["extra"]["tuft"], rig, "head")
+    _rigid(k["extra"]["tuft"], rig, "tuft")
     _rigid(k["extra"]["tail"], rig, "tail")
 
 
@@ -997,7 +1031,7 @@ class Poser:
 
 
 ANIMATED = ["root", "body", "chest", "head", "arm.L", "hand.L", "arm.R", "hand.R",
-            "foot.L", "foot.R", "ear.L", "ear.R", "tail", "brow.L", "brow.R"]
+            "foot.L", "foot.R", "ear.L", "ear.R", "tail", "brow.L", "brow.R", "tuft"]
 
 
 def _arms(p: Poser, raise_deg: float, sway: float = 0.0) -> None:
@@ -1022,6 +1056,153 @@ def _action(rig, name: str, seconds: float, pose_fn, loop: bool = False) -> bpy.
     track.strips.new(name, 0, act)
     rig.animation_data.action = None
     return act
+
+
+# --- Say hello wave tracks -------------------------------------------------- #
+# Each channel is a monotone cubic (PCHIP) through hand-set keys, so motion is
+# eased between keys and overshoots only where a key asks for it. Secondary
+# motion (ears, crest) is a damped spring chasing a delayed copy of the head,
+# sampled at 1 ms, so it lags, overshoots and settles like a soft appendage.
+
+WAVE_SECONDS = 1.5
+WAVE_QUIET_SECONDS = 1.3
+# The wave itself: three beats, wrist leading, forearm 70 ms behind.
+WAVE_START, WAVE_PERIOD, WAVE_BEATS = 0.38, 0.27, 3
+FOREARM_LAG = 0.07
+
+
+def pchip(keys, t: float) -> float:
+    """Monotone cubic interpolation through (time, value) keys; flat ends."""
+    if t <= keys[0][0]:
+        return keys[0][1]
+    if t >= keys[-1][0]:
+        return keys[-1][1]
+    xs = [k[0] for k in keys]
+    ys = [k[1] for k in keys]
+    n = len(keys)
+    h = [xs[i + 1] - xs[i] for i in range(n - 1)]
+    d = [(ys[i + 1] - ys[i]) / h[i] for i in range(n - 1)]
+    m = [0.0] * n
+    for i in range(1, n - 1):
+        if d[i - 1] * d[i] > 0:
+            w1, w2 = 2 * h[i] + h[i - 1], h[i] + 2 * h[i - 1]
+            m[i] = (w1 + w2) / (w1 / d[i - 1] + w2 / d[i])
+    i = max(j for j in range(n - 1) if xs[j] <= t)
+    u = (t - xs[i]) / h[i]
+    h00, h10 = 2 * u ** 3 - 3 * u ** 2 + 1, u ** 3 - 2 * u ** 2 + u
+    h01, h11 = -2 * u ** 3 + 3 * u ** 2, u ** 3 - u ** 2
+    return h00 * ys[i] + h10 * h[i] * m[i] + h01 * ys[i + 1] + h11 * h[i] * m[i + 1]
+
+
+def smooth_window(t: float, a: float, b: float, c: float, d: float) -> float:
+    """0 before a, eased up to 1 by b, held, eased down to 0 between c and d."""
+    def ease(u):
+        u = max(0.0, min(1.0, u))
+        return u * u * (3 - 2 * u)
+    return ease((t - a) / (b - a)) * (1 - ease((t - c) / (d - c)))
+
+
+def lagged_spring(signal, delay: float, stiffness: float, ratio: float):
+    """Per-frame output of a spring chasing `signal` (per-frame list) delayed."""
+    out, x, v, t, dt = [], signal[0], 0.0, 0.0, 0.001
+    omega = math.sqrt(stiffness)
+    n = len(signal)
+
+    def at(time):
+        fr = max(0.0, min(n - 1.0, (time - delay) * FPS))
+        i = int(fr)
+        j = min(n - 1, i + 1)
+        return signal[i] + (signal[j] - signal[i]) * (fr - i)
+
+    for f in range(n):
+        while t < f / FPS - 1e-9:
+            a = stiffness * (at(t) - x) - 2 * ratio * omega * v
+            v += a * dt
+            x += v * dt
+            t += dt
+        out.append(x)
+    return out
+
+
+def _wave_tracks(seconds: float) -> dict:
+    frames = int(round(seconds * FPS)) + 1
+    times = [f / FPS for f in range(frames)]
+    keys = {
+        # Tiny squat (4.5%), straight lift with a 3% stretch, soft settle.
+        "stretch": [(0, 1.0), (0.12, 0.955), (0.30, 1.03), (0.46, 1.012), (1.18, 1.012),
+                    (1.34, 0.988), (1.5, 1.0)],
+        "body_roll": [(0, 0), (0.12, 0), (0.40, -1.8), (1.18, -1.8), (1.42, 0.3), (1.5, 0)],
+        "chest_roll": [(0, 0), (0.30, -1.5), (1.18, -1.5), (1.42, 0), (1.5, 0)],
+        "chest_pitch": [(0, 0), (0.12, 2.5), (0.32, -3.0), (1.18, -2.0), (1.40, 0.6), (1.5, 0)],
+        # Head tilts away from the raised arm (room for the hand) and lifts.
+        "head_roll": [(0, 0), (0.12, -0.8), (0.42, 5.0), (0.56, 4.0), (1.16, 4.4), (1.40, -0.6), (1.5, 0)],
+        "head_pitch": [(0, 0), (0.12, 3.0), (0.34, -5.5), (0.52, -3.5), (1.16, -3.5), (1.40, 0.8), (1.5, 0)],
+        # Arm: dips in anticipation, rises past 120 degrees, settles back.
+        # Out to the side at shoulder height, clear of the face (his head is
+        # most of his height, so a hand above it would cover an eye).
+        "arm_raise": [(0, 0), (0.12, -7), (0.24, 40), (0.36, 76), (0.47, 66), (0.56, 69), (1.14, 69),
+                      (1.28, 40), (1.40, -4), (1.5, 0)],
+        # Slightly back, in the side plane: the face bulges forward.
+        "arm_forward": [(0, 0), (0.12, 0), (0.36, -4), (1.14, -4), (1.40, 0), (1.5, 0)],
+        # The hand turns up from the wrist so the palm faces the viewer.
+        "hand_up": [(0, 0), (0.24, 0), (0.42, 34), (1.14, 34), (1.32, 0), (1.5, 0)],
+        "arm_l": [(0, 0), (0.12, -4), (0.36, 11), (1.16, 9), (1.40, -1.5), (1.5, 0)],
+        "brow": [(0, 0), (0.14, 0), (0.34, 0.03), (1.10, 0.025), (1.36, 0), (1.5, 0)],
+        # Ears prick up and in a little (out would lift them off the head).
+        "ear_perk": [(0, 0), (0.14, 0), (0.34, -4), (0.60, -3), (1.20, -3), (1.44, 0), (1.5, 0)],
+    }
+    tr = {k: [pchip(v, t) for t in times] for k, v in keys.items()}
+    env = [smooth_window(t, WAVE_START, WAVE_START + 0.10,
+                         WAVE_START + WAVE_PERIOD * WAVE_BEATS - 0.12, WAVE_START + WAVE_PERIOD * WAVE_BEATS)
+           for t in times]
+
+    def beat(t):
+        return math.sin(2 * math.pi * (t - WAVE_START) / WAVE_PERIOD)
+
+    # Wrist leads (sweeps outward first, biased away from the head); the
+    # forearm follows a beat-fraction behind with less swing.
+    tr["wrist"] = [tr["hand_up"][f] - 20 * env[f] * beat(t) for f, t in enumerate(times)]
+    lag_env = [smooth_window(t, WAVE_START + FOREARM_LAG, WAVE_START + FOREARM_LAG + 0.10,
+                             WAVE_START + WAVE_PERIOD * WAVE_BEATS - 0.12 + FOREARM_LAG,
+                             WAVE_START + WAVE_PERIOD * WAVE_BEATS + FOREARM_LAG) for t in times]
+    tr["forearm"] = [lag_env[f] * (-7 * beat(t - FOREARM_LAG)) for f, t in enumerate(times)]
+    # The head bobs gently with the beats, a little behind the hand.
+    tr["head_roll"] = [v + 0.9 * env[f] * beat(times[f] - 0.09) for f, v in enumerate(tr["head_roll"])]
+    tr["body_roll"] = [v - 0.8 * env[f] * beat(times[f] - 0.12) for f, v in enumerate(tr["body_roll"])]
+    # Ears and crest are children of the head: their local angle is the gap
+    # between where a soft spring has got to and where the head already is.
+    head_roll, head_pitch = tr["head_roll"], tr["head_pitch"]
+    ear_follow = lagged_spring(head_roll, 0.05, 240.0, 0.42)
+    tr["ear_lag"] = [1.1 * (a - b) for a, b in zip(ear_follow, head_roll)]
+    tuft_r = lagged_spring(head_roll, 0.07, 200.0, 0.38)
+    tuft_p = lagged_spring(head_pitch, 0.07, 200.0, 0.38)
+    tr["tuft_roll"] = [1.5 * (a - b) for a, b in zip(tuft_r, head_roll)]
+    tr["tuft_pitch"] = [1.5 * (a - b) for a, b in zip(tuft_p, head_pitch)]
+    # The springs are still ringing softly at the end: fade them out over the
+    # last 0.2 s so the clip lands exactly on the rest pose.
+    for k in ("ear_lag", "tuft_roll", "tuft_pitch"):
+        tr[k] = [v * (1 - smooth_window(t, 1.28, 1.48, 9, 10)) for v, t in zip(tr[k], times)]
+    tail_env = [smooth_window(t, 0.25, 0.45, 1.10, 1.42) for t in times]
+    tr["tail"] = [18 * tail_env[f] * math.sin(2 * math.pi * (t - 0.25) / 0.32) for f, t in enumerate(times)]
+    # Ends exactly in the rest pose so the blend back to idle is seamless.
+    for v in tr.values():
+        assert abs(v[-1] - (1.0 if v is tr["stretch"] else 0.0)) < 1e-3
+    return tr
+
+
+def _wave_quiet_tracks(seconds: float) -> dict:
+    frames = int(round(seconds * FPS)) + 1
+    times = [f / FPS for f in range(frames)]
+    keys = {
+        "arm_raise": [(0, 0), (0.40, 68), (0.98, 68), (1.3, 0)],
+        "arm_forward": [(0, 0), (0.40, -4), (0.98, -4), (1.3, 0)],
+        "hand_up": [(0, 0), (0.40, 30), (0.98, 30), (1.3, 0)],
+    }
+    tr = {k: [pchip(v, t) for t in times] for k, v in keys.items()}
+    env = [smooth_window(t, 0.36, 0.46, 0.86, 0.96) for t in times]
+    tr["wrist"] = [tr["hand_up"][f] - 12 * env[f] * math.sin(2 * math.pi * (t - 0.36) / 0.30)
+                   for f, t in enumerate(times)]
+    return tr
 
 
 def build_animations(rig) -> list[str]:
@@ -1071,18 +1252,46 @@ def build_animations(rig) -> list[str]:
         p.squash("body", 1.0 + x * 0.6)
         _arms(p, 8 * x)
 
-    # kato.wave: right arm up, waves twice, 1.4 s.
+    # kato.wave (Say hello), 1.5 s, layered: a tiny anticipation squat, a
+    # straight lift (no hop: the feet never leave the floor), the right arm
+    # rising with a slight overshoot into a relaxed three-beat wave (wrist
+    # leading, forearm following), head tilt and lifted brows, ears and crest
+    # following the head on a lagged spring, then a soft settle to idle pose.
+    wave_tracks = _wave_tracks(WAVE_SECONDS)
+
     def wave(p: Poser, t: float, f: int) -> None:
-        up = min(1.0, t / 0.25) if t < 1.15 else max(0.0, 1 - (t - 1.15) / 0.25)
-        up = 0.5 - 0.5 * math.cos(up * math.pi)
-        p.rot("arm.R", (0, 1, 0), 125 * up)
-        p.rot("hand.R", (0, 1, 0), 28 * up * math.sin(2 * math.pi * max(0.0, t - 0.25) / 0.45))
-        p.rot("head", (0, 1, 0), 5 * up)
-        p.squash("body", 1.0 + 0.015 * up)
+        c = {k: v[f] for k, v in wave_tracks.items()}
+        p.squash("body", c["stretch"])
+        p.rot("body", (0, 1, 0), c["body_roll"])
+        p.rot("chest", (0, 1, 0), c["chest_roll"])
+        p.rot("chest", (1, 0, 0), c["chest_pitch"])
+        p.rot("head", (0, 1, 0), c["head_roll"])
+        p.rot("head", (1, 0, 0), c["head_pitch"])
+        p.rot("arm.R", (0, 1, 0), c["arm_raise"] + c["forearm"])
+        p.rot("arm.R", (1, 0, 0), c["arm_forward"])
+        p.rot("hand.R", (0, 1, 0), c["wrist"])
+        p.rot("arm.L", (0, 1, 0), -c["arm_l"])
+        p.rot("hand.L", (0, 1, 0), -0.4 * c["arm_l"])
+        for side, s in (("L", 1), ("R", -1)):
+            p.rot(f"ear.{side}", (0, 1, 0), c["ear_lag"] + s * c["ear_perk"])
+            p.move(f"brow.{side}", (0, 0, c["brow"]))
+        p.rot("tuft", (0, 1, 0), c["tuft_roll"])
+        p.rot("tuft", (1, 0, 0), c["tuft_pitch"])
+        p.rot("tail", (0, 0, 1), c["tail"])
+
+    # kato.wave quiet twin (reduced motion), 1.3 s: no squat, no bounce, no
+    # overshoot; a gentle raise, two small waves and an eased lower.
+    quiet = _wave_quiet_tracks(WAVE_QUIET_SECONDS)
+
+    def wave_quiet(p: Poser, t: float, f: int) -> None:
+        p.rot("arm.R", (0, 1, 0), quiet["arm_raise"][f])
+        p.rot("arm.R", (1, 0, 0), quiet["arm_forward"][f])
+        p.rot("hand.R", (0, 1, 0), quiet["wrist"][f])
 
     names = []
     for name, secs, fn, loop in (("idle", 3.0, idle, True), ("react", 1.14, react, False),
-                                 ("land", 0.45, land, False), ("wave", 1.4, wave, False)):
+                                 ("land", 0.45, land, False), ("wave", WAVE_SECONDS, wave, False),
+                                 ("wave_quiet", WAVE_QUIET_SECONDS, wave_quiet, False)):
         _action(rig, name, secs, fn, loop)
         names.append(name)
     return names

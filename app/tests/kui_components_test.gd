@@ -105,3 +105,36 @@ func test_empty_state_always_offers_an_action() -> void:
 	e.action.connect(func() -> void: fired[0] = true)
 	e._button.pressed.emit()
 	assert_bool(fired[0]).is_true()
+
+
+func test_glow_button_blooms_on_press_and_fades_back() -> void:
+	var theme_root: Control = auto_free(Control.new())
+	theme_root.theme = KuiTheme.build(true)
+	add_child(theme_root)
+	var b := KuiButton.new()
+	b.style = KuiButton.Style.SECONDARY
+	b.text = "Say hello"
+	b.glow = true
+	b.press_scale = 0.95
+	theme_root.add_child(b)
+	b.button_down.emit()
+	assert_float(b.glow_amount).is_equal(1.0)
+	var halo := b.get_theme_stylebox(&"normal") as StyleBoxFlat
+	assert_int(halo.shadow_size).is_equal(KuiButton.GLOW_SIZE)
+	assert_float(halo.shadow_color.a).is_greater(0.0)
+	b.button_up.emit()
+	await get_tree().create_timer(KuiButton.GLOW_SECONDS + 0.2).timeout
+	assert_float(b.glow_amount).is_equal(0.0)
+	assert_int((b.get_theme_stylebox(&"normal") as StyleBoxFlat).shadow_size).is_equal(0)
+	assert_vector(b.scale).is_equal_approx(Vector2.ONE, Vector2.ONE * 0.01)
+
+
+func test_glow_stays_but_scale_does_not_under_reduced_motion() -> void:
+	BrandSettings.reduced_motion = true
+	var b: KuiButton = auto_free(KuiButton.new())
+	b.glow = true
+	add_child(b)
+	b.theme = KuiTheme.build(true)
+	b.button_down.emit()
+	assert_vector(b.scale).is_equal(Vector2.ONE)
+	assert_float(b.glow_amount).is_equal(1.0)

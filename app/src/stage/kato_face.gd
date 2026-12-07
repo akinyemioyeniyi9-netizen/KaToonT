@@ -20,6 +20,10 @@ var _until_blink := 2.0
 var _blink_t := -1.0
 var _bones := {}
 var _eye_turn := Vector2.ZERO
+var _greet_left := -1.0  ## seconds of eye contact left in a greeting
+var _greet_blink_in := -1.0
+var _saved_target := Vector3.ZERO
+var _saved_has_target := false
 
 
 func _ready() -> void:
@@ -42,7 +46,33 @@ func blink_now() -> void:
 	_blink_t = 0.0
 
 
+## Say hello: look at `viewer` (the camera) for `seconds`, with a friendly
+## blink just after the arm comes up, then go back to what the eyes followed.
+## Under reduced motion the eyes stay still and only the blink happens.
+func greet(viewer: Vector3, seconds: float = 1.4, blink_after: float = 0.34) -> void:
+	if _greet_left < 0.0:
+		_saved_target = look_target
+		_saved_has_target = has_target
+	look_target = viewer
+	has_target = true
+	_greet_left = seconds
+	_greet_blink_in = blink_after
+
+
+func is_greeting() -> bool:
+	return _greet_left >= 0.0
+
+
 func _process(delta: float) -> void:
+	if _greet_blink_in >= 0.0:
+		_greet_blink_in -= delta
+		if _greet_blink_in < 0.0:
+			blink_now()
+	if _greet_left >= 0.0:
+		_greet_left -= delta
+		if _greet_left < 0.0:
+			look_target = _saved_target
+			has_target = _saved_has_target
 	if _blink_t >= 0.0:
 		_blink_t += delta
 		blink_amount = blink_curve(_blink_t)

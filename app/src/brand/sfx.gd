@@ -12,6 +12,14 @@ const TAP_PITCHES: Array[float] = [1.0, 0.8409, 1.1225]
 
 static var enabled: bool = true
 static var interface_volume: float = 0.6  ## KAT-004 default: on at 60%
+## Kato's "hi!" greeting comes in three takes; the person picks one in Settings.
+const HELLO_VOICES: Array[StringName] = [&"kato.hello.bright", &"kato.hello.bouncy", &"kato.hello.warm"]
+static var hello_voice: int = 0
+
+
+## The greeting the person picked (Settings > Kato's hello).
+static func hello_id() -> StringName:
+	return HELLO_VOICES[clampi(hello_voice, 0, HELLO_VOICES.size() - 1)]
 
 var _streams: Dictionary = {}
 var _voices: Array[AudioStreamPlayer] = []

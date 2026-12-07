@@ -1,8 +1,9 @@
 class_name UserSettings
 extends RefCounted
-## The person's settings (PR-11): mode, sound, vibration, reduce motion. Kept as
-## one small JSON file in app-private storage, written atomically (temp file,
-## then rename) so a crash never leaves half a file. Settings never touch
+## The person's settings (PR-11): mode, sound, vibration, reduce motion and
+## Kato's hello voice. Kept as one small JSON file in app-private storage,
+## written atomically (temp file, then rename) so a crash never leaves half a
+## file. Settings never touch
 ## projects: changing mode only changes what is shown (KAT-R10).
 
 const FILE := "settings.json"
@@ -12,6 +13,7 @@ var mode := BrandSettings.Mode.EXPLORER
 var sound := true
 var haptics := true
 var reduce_motion := false  ## the person's own choice; the system setting also counts
+var hello_voice := 0  ## which of Kato's "hi!" takes plays (Sfx.HELLO_VOICES)
 
 var root: String
 var ops: FileOps
@@ -23,7 +25,7 @@ func _init(p_root: String = "user://settings", p_ops: FileOps = null) -> void:
 
 
 func to_dict() -> Dictionary:
-	return {"schemaVersion": VERSION, "mode": int(mode), "sound": sound, "haptics": haptics, "reduce_motion": reduce_motion}
+	return {"schemaVersion": VERSION, "mode": int(mode), "sound": sound, "haptics": haptics, "reduce_motion": reduce_motion, "hello_voice": hello_voice}
 
 
 ## Reads and validates; anything unknown or out of range falls back to the default.
@@ -40,6 +42,9 @@ func load_file() -> bool:
 	for key in ["sound", "haptics", "reduce_motion"]:
 		if typeof(data.get(key)) == TYPE_BOOL:
 			set(key, data[key])
+	var v: Variant = data.get("hello_voice")
+	if typeof(v) in [TYPE_INT, TYPE_FLOAT] and int(v) >= 0 and int(v) < Sfx.HELLO_VOICES.size():
+		hello_voice = int(v)
 	return true
 
 
@@ -60,6 +65,7 @@ func save() -> String:
 func apply() -> void:
 	BrandSettings.mode = mode
 	Sfx.enabled = sound
+	Sfx.hello_voice = hello_voice
 	Haptics.enabled = haptics
 	BrandSettings.reduced_motion = reduce_motion
 	A11y.apply_system_preferences()  # the system setting can only add to it

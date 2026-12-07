@@ -87,7 +87,8 @@ class ProofSounds(unittest.TestCase):
 
     def test_sounds_meet_length_loudness_and_peak_targets(self):
         tokens = json.loads((ROOT / "design/tokens.json").read_text())["sound"]
-        for sid in ("ui.tap", "ui.pickup", "ui.land", "ui.snap", "ui.nope", "ui.undo", "kato.giggle"):
+        for sid in ("ui.tap", "ui.pickup", "ui.land", "ui.snap", "ui.nope", "ui.undo", "kato.giggle",
+                    "kato.hello.bright", "kato.hello.bouncy", "kato.hello.warm"):
             x = self._samples(ASSETS / "audio" / sounds.file_name(sid))
             ms = len(x) / 48.0
             self.assertAlmostEqual(ms, tokens[sid]["$value"], delta=tokens[sid]["$value"] * 0.1, msg=sid)

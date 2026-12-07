@@ -4,6 +4,8 @@ extends Button
 ## Press scales to 0.9 on spring.snap and releases on spring.bounce.
 ## Sound and haptic are requested through the `feedback` signal so the brand
 ## runtime (PR-09) plays them; this component never names a sound file.
+## With `glow` on, a press also blooms a soft lavender halo that fades out; a
+## light change rather than motion, so it stays under reduced motion.
 
 signal feedback(sound: StringName, haptic: StringName)
 
@@ -14,7 +16,22 @@ enum Style { PRIMARY, SECONDARY }
 		style = value
 		theme_type_variation = &"KuiPrimary" if value == Style.PRIMARY else &"KuiSecondary"
 
+## Soft halo on press (used by Say hello).
+@export var glow := false
+## How far a press scales the button (Tokens.MOTION_PRESS_SCALE by default).
+@export var press_scale := Tokens.MOTION_PRESS_SCALE
+
+const GLOW_SECONDS := 0.6
+const GLOW_SIZE := 16
+const GLOW_ALPHA := 0.55
+const GLOW_STATES: Array[StringName] = [&"normal", &"hover", &"pressed"]
+
+## 1 at the press, easing to 0 over GLOW_SECONDS. Read by tests.
+var glow_amount := 0.0
+
 var _scale_spring: Spring = Spring.from_token(&"spring.snap", 1.0)
+var _scaling := false
+var _glow_boxes: Dictionary = {}
 
 
 func _ready() -> void:
@@ -31,7 +48,9 @@ func _ready() -> void:
 func _on_down() -> void:
 	var spec: Dictionary = Tokens.STATES[&"pressed"]
 	feedback.emit(spec["sound"], spec["haptic"])
-	_animate_to(Tokens.MOTION_PRESS_SCALE, &"spring.snap")
+	_animate_to(press_scale, &"spring.snap")
+	if glow:
+		_start_glow()
 
 
 func _on_up() -> void:
@@ -50,13 +69,57 @@ func _animate_to(target: float, token: StringName) -> void:
 	_scale_spring.damping_ratio = spec["damping_ratio"]
 	_scale_spring.position = current
 	_scale_spring.target = target
+	_scaling = true
 	set_process(true)
 
 
+func _start_glow() -> void:
+	if _glow_boxes.is_empty():
+		for st in GLOW_STATES:
+			var base := get_theme_stylebox(st) as StyleBoxFlat
+			if base == null:
+				continue
+			var sb := base.duplicate() as StyleBoxFlat
+			sb.shadow_size = GLOW_SIZE
+			_glow_boxes[st] = sb
+			add_theme_stylebox_override(st, sb)
+	glow_amount = 1.0
+	_apply_glow()
+	set_process(true)
+
+
+func _apply_glow() -> void:
+	var c := Tokens.COLOR_BRAND_LAVENDER
+	c.a = GLOW_ALPHA * glow_amount
+	for sb: StyleBoxFlat in _glow_boxes.values():
+		sb.shadow_color = c
+
+
+func _end_glow() -> void:
+	glow_amount = 0.0
+	for st: StringName in _glow_boxes:
+		remove_theme_stylebox_override(st)
+	_glow_boxes.clear()
+
+
 func _process(delta: float) -> void:
-	var value := _scale_spring.step(delta)
-	scale = Vector2(value, value)
-	if _scale_spring.is_settled():
-		_scale_spring.snap_to(_scale_spring.target)
-		scale = Vector2(_scale_spring.target, _scale_spring.target)
+	if _scaling:
+		var value := _scale_spring.step(delta)
+		scale = Vector2(value, value)
+		if _scale_spring.is_settled():
+			_scale_spring.snap_to(_scale_spring.target)
+			scale = Vector2(_scale_spring.target, _scale_spring.target)
+			_scaling = false
+	if not _glow_boxes.is_empty():
+		# Ease out: quick bloom, slow fade.
+		glow_amount = maxf(0.0, glow_amount - delta / GLOW_SECONDS)
+		if glow_amount <= 0.0:
+			_end_glow()
+		else:
+			var e := glow_amount * glow_amount * (3.0 - 2.0 * glow_amount)
+			var c := Tokens.COLOR_BRAND_LAVENDER
+			c.a = GLOW_ALPHA * e
+			for sb: StyleBoxFlat in _glow_boxes.values():
+				sb.shadow_color = c
+	if not _scaling and _glow_boxes.is_empty():
 		set_process(false)

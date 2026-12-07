@@ -24,12 +24,13 @@
     "name": "Kato",
     "file": "res://assets/characters/kato/kato.glb",
     "triangles": 8154,
-    "bones": 20,
+    "bones": 21,
     "animations": [
       "idle",
       "react",
       "land",
-      "wave"
+      "wave",
+      "wave_quiet"
     ],
     "sockets": {
       "hat": "hat_socket"

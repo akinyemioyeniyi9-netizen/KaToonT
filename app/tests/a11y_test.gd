@@ -82,8 +82,11 @@ func test_say_hello_is_reachable_without_touching_the_stage() -> void:
 	var button := p._hello
 	assert_str(button.accessibility_name).is_equal("Say hello")
 	button.pressed.emit()
-	assert_str(p._message.text).is_equal("Kato says hello.")
-	assert_str(String(p.last_feedback)).is_equal("react")
+	assert_str(p._message.text).is_equal("Kato says hi!")
+	assert_str(String(p.last_feedback)).is_equal("hello")
+	# The status line is the live region that speaks it; the bubble is named the same.
+	assert_int(p._message.accessibility_live).is_equal(AccessibilityServer.LIVE_POLITE)
+	assert_str(p._bubble.accessibility_name).is_equal("Kato says hi!")
 
 
 func test_every_drag_has_a_tap_alternative_and_says_how() -> void:

@@ -25,6 +25,7 @@ var _segmented: KuiSegmented
 var _home_mode: Label
 var _settings_message: KuiInlineMessage
 var _settings_box: VBoxContainer
+var _hello_picker: KuiSegmented
 
 
 func _init(p_settings: UserSettings = null) -> void:
@@ -247,6 +248,7 @@ func _build_settings() -> Control:
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint.add_theme_color_override(&"font_color", Tokens.COLOR_THEME_DARK_TEXT_SECONDARY)
 	_settings_box.add_child(hint)
+	_build_hello_picker()
 	if A11y.apply_system_preferences():
 		var note := Label.new()
 		note.text = Strings.t("settings.motion.system")
@@ -254,6 +256,39 @@ func _build_settings() -> Control:
 		note.add_theme_color_override(&"font_color", Tokens.COLOR_THEME_DARK_TEXT_SECONDARY)
 		_settings_box.add_child(note)
 	return page
+
+
+## Kato's hello: three takes of his "hi!" to pick by ear. Choosing one plays
+## it straight away and saves it; the button plays the chosen one again.
+func _build_hello_picker() -> void:
+	var title := Label.new()
+	title.text = Strings.t("settings.hello")
+	title.add_theme_color_override(&"font_color", Tokens.COLOR_BRAND_PAPER)
+	_settings_box.add_child(title)
+	_hello_picker = KuiSegmented.new()
+	var names: Array[String] = [Strings.t("settings.hello.bright"), Strings.t("settings.hello.bouncy"), Strings.t("settings.hello.warm")]
+	_hello_picker.setup(Strings.t("settings.hello"), names, "shell.hello_voice", settings.hello_voice)
+	# A soft tick only: a selection chime would talk over Kato.
+	_hello_picker.feedback.connect(func(_state: StringName) -> void: brand.haptics.play(&"haptic.tick", 0.3))
+	_hello_picker.chosen.connect(func(index: int, _value: String) -> void: choose_hello_voice(index))
+	_settings_box.add_child(_hello_picker)
+	var play := KuiButton.new()
+	play.style = KuiButton.Style.SECONDARY
+	play.text = Strings.t("settings.hello.play")
+	Kui.identify(play, Strings.t("settings.hello.play"), "shell.hello_play", Strings.t("settings.hello.hint"))
+	play.pressed.connect(play_hello)
+	_settings_box.add_child(play)
+
+
+func choose_hello_voice(index: int) -> void:
+	settings.hello_voice = clampi(index, 0, Sfx.HELLO_VOICES.size() - 1)
+	_commit()
+	play_hello()
+
+
+## Plays the chosen greeting. False when sound is off (the toggle says so).
+func play_hello() -> bool:
+	return brand.sfx.play_ui(Sfx.hello_id())
 
 
 func _toggle(label: String, test_id: String, on: bool, handler: Callable) -> KuiToggle:
