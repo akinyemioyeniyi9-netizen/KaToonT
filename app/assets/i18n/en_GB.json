@@ -7,6 +7,7 @@
     "app.tagline": "Create. Animate. Tell your story.",
     "home.play": "Play",
     "home.character": "Character Studio",
+    "home.objects": "Build an object",
     "home.shapes": "Shapes and colours",
     "home.mode": "Mode: %s",
     "home.change_mode": "Change mode",

@@ -11,7 +11,7 @@ const MAX_SHAPES := 200
 const MAX_OBJECTS := 200
 const MAX_COMPONENTS := 40
 const POS_LIMIT := 100
-const OBJ_SIZE_MIN := 20
+const OBJ_SIZE_MIN := 5
 const OBJ_SIZE_MAX := 300
 const TILT_LIMIT := 180
 ## Shape item limits (KAT-F02): whole numbers on a 1000 x 1000 board.
