@@ -8,6 +8,7 @@ func after_test() -> void:
 	BrandSettings.mode = BrandSettings.Mode.EXPLORER
 	BrandSettings.reduced_motion = false
 	Sfx.enabled = true
+	Sfx.hello_voice = 0
 	Haptics.enabled = true
 	var d := DirAccess.open(_dir)
 	if d != null:
@@ -128,3 +129,26 @@ func test_every_string_used_by_the_shell_exists() -> void:
 	assert_array(Array(Strings.missing())).is_empty()
 	for key in Strings.keys():
 		assert_str(Strings.t(key)).is_not_empty()
+
+
+func test_hello_voice_picker_plays_saves_and_reloads() -> void:
+	var s := _shell()
+	s.go(AppShell.SETTINGS)
+	assert_int(s._hello_picker.index).is_equal(0)
+	s._hello_picker.button(2).pressed.emit()
+	assert_int(Sfx.hello_voice).is_equal(2)
+	assert_str(String(Sfx.hello_id())).is_equal("kato.hello.warm")
+	var again := UserSettings.new(_dir)
+	assert_bool(again.load_file()).is_true()
+	assert_int(again.hello_voice).is_equal(2)
+	assert_bool(s.play_hello()).is_true()
+	Sfx.enabled = false
+	assert_bool(s.play_hello()).is_false()
+
+
+func test_bad_hello_voice_in_file_falls_back_to_the_first() -> void:
+	DirAccess.make_dir_recursive_absolute(_dir)
+	FileAccess.open(_dir + "/settings.json", FileAccess.WRITE).store_string('{"hello_voice": 7}')
+	var st := UserSettings.new(_dir)
+	st.load_file()
+	assert_int(st.hello_voice).is_equal(0)

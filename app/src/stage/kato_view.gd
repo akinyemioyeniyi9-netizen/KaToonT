@@ -14,6 +14,7 @@ const BODY_MESH := &"Kato_Body"
 ## Fur shells per device tier (KAT-003 s5.1): Tier A 8, Tier B 4, distant 0.
 const SHELLS_TIER_A := 8
 const SHELLS_TIER_B := 4
+const WAVE_QUIET := &"wave_quiet"
 
 var catalog: PartCatalog
 var skeleton: Skeleton3D
@@ -261,8 +262,16 @@ func land() -> void:
 	_play(&"land")
 
 
-func wave() -> void:
-	_play(&"wave")
+## kato.wave (Say hello): a 1.5 s layered wave. With `viewer` (the camera's
+## position) his eyes find you and he blinks. Reduced motion plays the quiet
+## twin clip instead: no squat or bounce, a gentle raise and a short wave.
+func wave(viewer: Variant = null) -> void:
+	if viewer is Vector3:
+		face.greet(viewer)
+	if BrandSettings.reduced_motion:
+		anim.play(WAVE_QUIET, 0.15)
+		return
+	anim.play(&"wave", 0.12)
 
 
 func _play(clip: StringName) -> void:
@@ -286,7 +295,7 @@ func squash_hat() -> void:
 
 func _on_clip_finished(clip: StringName) -> void:
 	if clip != &"idle":
-		behaviour_finished.emit(clip)
+		behaviour_finished.emit(&"wave" if clip == WAVE_QUIET else clip)
 		start_idle()
 
 

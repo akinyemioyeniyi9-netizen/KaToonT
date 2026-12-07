@@ -33,11 +33,12 @@ func test_kato_glb_has_rig_clips_and_socket_within_budget() -> void:
 	assert_object(sk).is_not_null()
 	assert_int(sk.get_bone_count()).is_less_equal(int(cat.character.get("bones", 64)))
 	assert_int(sk.get_bone_count()).is_less_equal(64)
-	for bone in ["hat_socket", "eye.L", "eye.R", "lid.L", "lid.R", "head", "body"]:
+	for bone in ["hat_socket", "eye.L", "eye.R", "lid.L", "lid.R", "head", "body", "tuft", "ear.L", "ear.R"]:
 		assert_int(sk.find_bone(bone)).is_greater_equal(0)
 	var anim: AnimationPlayer = scene.find_child("AnimationPlayer", true, false)
-	for clip in ["idle", "react", "land", "wave"]:
+	for clip in ["idle", "react", "land", "wave", "wave_quiet"]:
 		assert_bool(anim.has_animation(clip)).is_true()
+	assert_float(anim.get_animation(&"wave").length).is_equal_approx(1.5, 0.05)
 
 
 func test_view_triangles_within_hero_budget() -> void:
@@ -144,6 +145,8 @@ func test_audio_buses_limiter_and_spatial_voice() -> void:
 	assert_float(voice.max_distance).is_equal(0.0)
 	for id in [&"ui.tap", &"ui.pickup", &"ui.land", &"ui.snap", &"ui.nope", &"ui.undo", &"kato.giggle"]:
 		assert_bool(proof.sfx.has_sound(id)).is_true()
+	for id in Sfx.HELLO_VOICES:
+		assert_bool(proof.sfx.has_sound(id)).is_true()
 
 
 func test_blink_curve_and_interval() -> void:
@@ -162,3 +165,87 @@ func test_tapping_kato_reacts() -> void:
 	proof.tap_kato()
 	assert_str(proof.last_feedback).is_equal("react")
 	assert_str(String(proof.stage.kato.anim.current_animation)).is_equal("react")
+
+
+func after_test() -> void:
+	BrandSettings.reduced_motion = false
+	Sfx.enabled = true
+	Sfx.hello_voice = 0
+
+
+## Pose of a bone in the wave at `t` seconds, for checking it ends at rest.
+func _pose_at(view: KatoView, clip: StringName, t: float, bone: String) -> Quaternion:
+	view.anim.play(clip)
+	view.anim.seek(t, true)
+	return view.skeleton.get_bone_pose_rotation(view.skeleton.find_bone(bone))
+
+
+func test_say_hello_waves_looks_and_speaks_the_chosen_voice() -> void:
+	Sfx.hello_voice = 1
+	var proof := _proof()
+	await get_tree().process_frame
+	proof.say_hello()
+	var kato := proof.stage.kato
+	assert_str(String(kato.anim.current_animation)).is_equal("wave")
+	assert_bool(kato.face.is_greeting()).is_true()
+	assert_str(proof.last_feedback).is_equal("hello")
+	await get_tree().create_timer(AssemblyProof.HELLO_VOICE_DELAY + 0.1).timeout
+	assert_str(String(proof.last_voice)).is_equal("kato.hello.bouncy")
+	assert_bool(proof._bubble.showing).is_true()
+	assert_str(proof.haptics.last_played).is_equal("haptic.tick")
+
+
+func test_say_hello_under_reduced_motion_plays_the_quiet_twin() -> void:
+	BrandSettings.reduced_motion = true
+	var proof := _proof()
+	await get_tree().process_frame
+	proof.say_hello()
+	assert_str(String(proof.stage.kato.anim.current_animation)).is_equal("wave_quiet")
+
+
+func test_say_hello_is_silent_when_sound_is_off() -> void:
+	Sfx.enabled = false
+	var proof := _proof()
+	await get_tree().process_frame
+	proof.say_hello()
+	await get_tree().create_timer(AssemblyProof.HELLO_VOICE_DELAY + 0.1).timeout
+	assert_str(String(proof.last_voice)).is_equal("")
+	assert_bool(proof._bubble.showing).is_true()  # still shown: sound is never the only cue
+
+
+func test_poking_kato_still_giggles_not_waves() -> void:
+	var proof := _proof()
+	await get_tree().process_frame
+	proof.say_hello()
+	proof.tap_kato()
+	assert_str(String(proof.stage.kato.anim.current_animation)).is_equal("react")
+	assert_str(proof._message.text).is_equal("Kato giggles.")
+
+
+func test_wave_clips_start_and_end_in_the_rest_pose() -> void:
+	var view: KatoView = auto_free(KatoView.new(_catalog(), 0))
+	add_child(view)
+	for clip: StringName in [&"wave", &"wave_quiet"]:
+		var length := view.anim.get_animation(clip).length
+		for bone in ["arm.R", "hand.R", "head", "ear.L", "tuft"]:
+			var rest := view.skeleton.get_bone_rest(view.skeleton.find_bone(bone)).basis.get_rotation_quaternion()
+			var end := _pose_at(view, clip, length, bone)
+			assert_float(end.angle_to(rest)).override_failure_message("%s %s" % [clip, bone]).is_less(0.01)
+		var mid := _pose_at(view, clip, 0.8, "arm.R")
+		var rest_arm := view.skeleton.get_bone_rest(view.skeleton.find_bone("arm.R")).basis.get_rotation_quaternion()
+		assert_float(mid.angle_to(rest_arm)).override_failure_message(String(clip)).is_greater(0.8)  # arm is up
+
+
+func test_quiet_wave_has_no_squat_or_bounce() -> void:
+	var view: KatoView = auto_free(KatoView.new(_catalog(), 0))
+	add_child(view)
+	var anim := view.anim.get_animation(&"wave_quiet")
+	for track in anim.get_track_count():
+		var path := String(anim.track_get_path(track))
+		if anim.track_get_type(track) == Animation.TYPE_SCALE_3D:
+			for k in anim.track_get_key_count(track):
+				assert_vector(anim.track_get_key_value(track, k)).override_failure_message(path).is_equal_approx(Vector3.ONE, Vector3.ONE * 0.001)
+		if anim.track_get_type(track) == Animation.TYPE_POSITION_3D and path.ends_with(":body"):
+			var first: Vector3 = anim.track_get_key_value(track, 0)
+			for k in anim.track_get_key_count(track):
+				assert_vector(anim.track_get_key_value(track, k)).is_equal_approx(first, Vector3.ONE * 0.001)
