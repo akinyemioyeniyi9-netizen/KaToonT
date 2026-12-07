@@ -22,7 +22,9 @@ func _run() -> void:
 	await process_frame
 	var runner := BenchRunner.new()
 	runner.seconds = seconds
-	runner.proof = main.get_node("AssemblyProof")
+	var shell: AppShell = main.get_node("AppShell")
+	shell.go(AppShell.STUDIO)
+	runner.proof = shell.proof
 	root.add_child(runner)
 	runner.start()
 	var report: Dictionary = await runner.finished

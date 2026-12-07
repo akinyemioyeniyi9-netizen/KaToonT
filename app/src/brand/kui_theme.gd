@@ -24,8 +24,8 @@ static func focus_ring() -> StyleBoxFlat:
 	sb.expand_margin_right = 3
 	sb.expand_margin_top = 3
 	sb.expand_margin_bottom = 3
-	sb.shadow_color = Tokens.COLOR_BRAND_INK
-	sb.shadow_size = 1
+	# A transparent centre: the button's own fill must stay visible under the ring.
+	sb.draw_center = false
 	return sb
 
 

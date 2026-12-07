@@ -74,7 +74,7 @@ func _build_ui() -> void:
 	stage_area.name = "Stage"
 	stage_area.stretch = true
 	stage_area.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	stage_area.size_flags_stretch_ratio = 1.6
+	stage_area.size_flags_stretch_ratio = 1.15
 	stage_area.accessibility_name = "Kato's stage"
 	stage_area.accessibility_description = "Kato stands on the stage."
 	column.add_child(stage_area)

@@ -13,8 +13,11 @@ signal changed(on: bool)
 		_refresh()
 
 
+func _init() -> void:
+	toggle_mode = true  # in _init so the state can be set before the node enters the tree
+
+
 func _ready() -> void:
-	toggle_mode = true
 	Kui.style_choice(self)
 	toggled.connect(func(on: bool) -> void:
 		_refresh()
@@ -27,3 +30,9 @@ func _refresh() -> void:
 	text = "%s: %s" % [label, "On" if button_pressed else "Off"]
 	accessibility_name = label
 	accessibility_description = "On" if button_pressed else "Off"
+
+
+## Sets the state without emitting (for loading saved settings).
+func set_on(on: bool) -> void:
+	set_pressed_no_signal(on)
+	_refresh()
