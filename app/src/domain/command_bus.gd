@@ -67,3 +67,5 @@ func _restore(saved: Project) -> void:
 	project.name = saved.name
 	project.revision = saved.revision
 	project.characters = saved.characters
+	project.shapes = saved.shapes
+	project.objects = saved.objects

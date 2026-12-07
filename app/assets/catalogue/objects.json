@@ -1,0 +1,360 @@
+{
+ "schemaVersion": 1,
+ "primitives": [
+  {
+   "id": "prim.cube",
+   "name": "Cube"
+  },
+  {
+   "id": "prim.sphere",
+   "name": "Sphere"
+  },
+  {
+   "id": "prim.cylinder",
+   "name": "Cylinder"
+  },
+  {
+   "id": "prim.cone",
+   "name": "Cone"
+  },
+  {
+   "id": "prim.capsule",
+   "name": "Capsule"
+  },
+  {
+   "id": "prim.torus",
+   "name": "Ring"
+  }
+ ],
+ "presets": [
+  {
+   "id": "preset.snowman",
+   "name": "Snowman",
+   "components": [
+    {
+     "id": "c1",
+     "primitive": "prim.sphere",
+     "x": 0,
+     "y": 0,
+     "z": 21,
+     "yaw_deg": 0,
+     "tilt_deg": 0,
+     "size_pct": 140,
+     "colour": "#FFFFFF",
+     "finish": "matte",
+     "group": ""
+    },
+    {
+     "id": "c2",
+     "primitive": "prim.sphere",
+     "x": 0,
+     "y": 0,
+     "z": 53,
+     "yaw_deg": 0,
+     "tilt_deg": 0,
+     "size_pct": 100,
+     "colour": "#FFFFFF",
+     "finish": "matte",
+     "group": ""
+    },
+    {
+     "id": "c3",
+     "primitive": "prim.sphere",
+     "x": 0,
+     "y": 0,
+     "z": 77,
+     "yaw_deg": 0,
+     "tilt_deg": 0,
+     "size_pct": 70,
+     "colour": "#FFFFFF",
+     "finish": "matte",
+     "group": ""
+    },
+    {
+     "id": "c4",
+     "primitive": "prim.cone",
+     "x": 0,
+     "y": -9,
+     "z": 77,
+     "yaw_deg": 0,
+     "tilt_deg": -90,
+     "size_pct": 25,
+     "colour": "#FB8C00",
+     "finish": "glossy",
+     "group": ""
+    },
+    {
+     "id": "c5",
+     "primitive": "prim.sphere",
+     "x": -4,
+     "y": -8,
+     "z": 81,
+     "yaw_deg": 0,
+     "tilt_deg": 0,
+     "size_pct": 10,
+     "colour": "#212121",
+     "finish": "glossy",
+     "group": ""
+    },
+    {
+     "id": "c6",
+     "primitive": "prim.sphere",
+     "x": 4,
+     "y": -8,
+     "z": 81,
+     "yaw_deg": 0,
+     "tilt_deg": 0,
+     "size_pct": 10,
+     "colour": "#212121",
+     "finish": "glossy",
+     "group": ""
+    },
+    {
+     "id": "c7",
+     "primitive": "prim.cylinder",
+     "x": 0,
+     "y": 0,
+     "z": 88,
+     "yaw_deg": 0,
+     "tilt_deg": 0,
+     "size_pct": 60,
+     "colour": "#424242",
+     "finish": "matte",
+     "group": ""
+    }
+   ]
+  },
+  {
+   "id": "preset.table",
+   "name": "Table",
+   "components": [
+    {
+     "id": "c1",
+     "primitive": "prim.cube",
+     "x": 0,
+     "y": 0,
+     "z": 38,
+     "yaw_deg": 0,
+     "tilt_deg": 0,
+     "size_pct": 200,
+     "colour": "#795548",
+     "finish": "matte",
+     "group": ""
+    },
+    {
+     "id": "c2",
+     "primitive": "prim.cylinder",
+     "x": -26,
+     "y": -26,
+     "z": 17,
+     "yaw_deg": 0,
+     "tilt_deg": 0,
+     "size_pct": 60,
+     "colour": "#795548",
+     "finish": "matte",
+     "group": ""
+    },
+    {
+     "id": "c3",
+     "primitive": "prim.cylinder",
+     "x": 26,
+     "y": -26,
+     "z": 17,
+     "yaw_deg": 0,
+     "tilt_deg": 0,
+     "size_pct": 60,
+     "colour": "#795548",
+     "finish": "matte",
+     "group": ""
+    },
+    {
+     "id": "c4",
+     "primitive": "prim.cylinder",
+     "x": -26,
+     "y": 26,
+     "z": 17,
+     "yaw_deg": 0,
+     "tilt_deg": 0,
+     "size_pct": 60,
+     "colour": "#795548",
+     "finish": "matte",
+     "group": ""
+    },
+    {
+     "id": "c5",
+     "primitive": "prim.cylinder",
+     "x": 26,
+     "y": 26,
+     "z": 17,
+     "yaw_deg": 0,
+     "tilt_deg": 0,
+     "size_pct": 60,
+     "colour": "#795548",
+     "finish": "matte",
+     "group": ""
+    }
+   ]
+  },
+  {
+   "id": "preset.tree",
+   "name": "Tree",
+   "components": [
+    {
+     "id": "c1",
+     "primitive": "prim.cylinder",
+     "x": 0,
+     "y": 0,
+     "z": 15,
+     "yaw_deg": 0,
+     "tilt_deg": 0,
+     "size_pct": 60,
+     "colour": "#795548",
+     "finish": "matte",
+     "group": ""
+    },
+    {
+     "id": "c2",
+     "primitive": "prim.cone",
+     "x": 0,
+     "y": 0,
+     "z": 50,
+     "yaw_deg": 0,
+     "tilt_deg": 0,
+     "size_pct": 200,
+     "colour": "#2E7D32",
+     "finish": "matte",
+     "group": ""
+    },
+    {
+     "id": "c3",
+     "primitive": "prim.cone",
+     "x": 0,
+     "y": 0,
+     "z": 75,
+     "yaw_deg": 0,
+     "tilt_deg": 0,
+     "size_pct": 150,
+     "colour": "#8BA84A",
+     "finish": "matte",
+     "group": ""
+    }
+   ]
+  },
+  {
+   "id": "preset.rocket",
+   "name": "Rocket",
+   "components": [
+    {
+     "id": "c1",
+     "primitive": "prim.capsule",
+     "x": 0,
+     "y": 0,
+     "z": 45,
+     "yaw_deg": 0,
+     "tilt_deg": 0,
+     "size_pct": 120,
+     "colour": "#FFFFFF",
+     "finish": "glossy",
+     "group": ""
+    },
+    {
+     "id": "c2",
+     "primitive": "prim.cone",
+     "x": 0,
+     "y": 0,
+     "z": 80,
+     "yaw_deg": 0,
+     "tilt_deg": 0,
+     "size_pct": 90,
+     "colour": "#E53935",
+     "finish": "glossy",
+     "group": ""
+    },
+    {
+     "id": "c3",
+     "primitive": "prim.sphere",
+     "x": 0,
+     "y": -10,
+     "z": 55,
+     "yaw_deg": 0,
+     "tilt_deg": 0,
+     "size_pct": 40,
+     "colour": "#B5DEFF",
+     "finish": "glossy",
+     "group": ""
+    },
+    {
+     "id": "c4",
+     "primitive": "prim.cone",
+     "x": -14,
+     "y": 0,
+     "z": 18,
+     "yaw_deg": 0,
+     "tilt_deg": 0,
+     "size_pct": 60,
+     "colour": "#E53935",
+     "finish": "glossy",
+     "group": ""
+    },
+    {
+     "id": "c5",
+     "primitive": "prim.cone",
+     "x": 14,
+     "y": 0,
+     "z": 18,
+     "yaw_deg": 0,
+     "tilt_deg": 0,
+     "size_pct": 60,
+     "colour": "#E53935",
+     "finish": "glossy",
+     "group": ""
+    }
+   ]
+  },
+  {
+   "id": "preset.lamp",
+   "name": "Lamp",
+   "components": [
+    {
+     "id": "c1",
+     "primitive": "prim.cylinder",
+     "x": 0,
+     "y": 0,
+     "z": 3,
+     "yaw_deg": 0,
+     "tilt_deg": 0,
+     "size_pct": 70,
+     "colour": "#616161",
+     "finish": "metal",
+     "group": ""
+    },
+    {
+     "id": "c2",
+     "primitive": "prim.cylinder",
+     "x": 0,
+     "y": 0,
+     "z": 25,
+     "yaw_deg": 0,
+     "tilt_deg": 0,
+     "size_pct": 15,
+     "colour": "#616161",
+     "finish": "metal",
+     "group": ""
+    },
+    {
+     "id": "c3",
+     "primitive": "prim.cone",
+     "x": 0,
+     "y": 0,
+     "z": 55,
+     "yaw_deg": 0,
+     "tilt_deg": 180,
+     "size_pct": 120,
+     "colour": "#FDD835",
+     "finish": "glossy",
+     "group": ""
+    }
+   ]
+  }
+ ]
+}

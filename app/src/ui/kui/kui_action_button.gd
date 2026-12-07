@@ -4,7 +4,7 @@ extends Button
 ## are always shown, so it never relies on the icon alone. Press feedback is a
 ## small scale dip (none under Reduce Motion).
 
-enum Glyph { UNDO, REDO, WEAR, REMOVE, HELLO }
+enum Glyph { UNDO, REDO, WEAR, REMOVE, HELLO, GROUP, UNGROUP, COPY, DELETE }
 
 signal feedback(sound: StringName, haptic: StringName)
 
@@ -85,6 +85,16 @@ func _draw_glyph(c: Vector2, r: float, colour: Color) -> void:
 			draw_line(c + Vector2(0, -r), c + Vector2(0, r), colour, w, true)
 		Glyph.REMOVE:
 			draw_line(c + Vector2(-r, 0), c + Vector2(r, 0), colour, w, true)
+		Glyph.GROUP, Glyph.UNGROUP:
+			var gap := r * 0.5 if glyph == Glyph.UNGROUP else 0.0
+			draw_rect(Rect2(c + Vector2(-r - gap, -r - gap), Vector2.ONE * r * 1.4), colour, false, w)
+			draw_rect(Rect2(c + Vector2(-r * 0.4 + gap, -r * 0.4 + gap), Vector2.ONE * r * 1.4), colour, false, w)
+		Glyph.COPY:
+			draw_rect(Rect2(c + Vector2(-r, -r * 0.6), Vector2.ONE * r * 1.3), colour, false, w)
+			draw_rect(Rect2(c + Vector2(-r * 0.3, -r), Vector2.ONE * r * 1.3), colour, false, w)
+		Glyph.DELETE:
+			draw_line(c + Vector2(-r * 0.7, -r * 0.7), c + Vector2(r * 0.7, r * 0.7), colour, w, true)
+			draw_line(c + Vector2(r * 0.7, -r * 0.7), c + Vector2(-r * 0.7, r * 0.7), colour, w, true)
 		Glyph.HELLO:
 			var bubble := Rect2(c + Vector2(-r, -r * 0.8), Vector2(r * 2.0, r * 1.4))
 			draw_rect(bubble, colour, false, w)
