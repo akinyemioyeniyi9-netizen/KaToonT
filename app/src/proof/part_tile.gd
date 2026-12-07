@@ -9,6 +9,8 @@ signal picked_up(part_id: String)
 var part_id := ""
 var slot := ""
 var label_text := ""
+## False where the tile sits in a swiping carousel: a swipe scrolls instead of dragging.
+var drag_enabled := true
 var _ring: StyleBoxFlat
 
 
@@ -39,6 +41,8 @@ func setup(p_slot: String, p_part_id: String, p_label: String, thumbnail: Textur
 
 
 func _get_drag_data(_at: Vector2) -> Variant:
+	if not drag_enabled:
+		return null
 	var preview := TextureRect.new()
 	preview.texture = icon
 	preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
