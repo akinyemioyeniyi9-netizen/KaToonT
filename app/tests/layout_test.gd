@@ -38,3 +38,22 @@ func test_tap_anywhere_on_stage_puts_the_selected_hat_on() -> void:
 	assert_str(p.selected_part).is_equal("hat_crown")
 	p._on_stage_tapped(Vector2(5, 5))  # nowhere near Kato
 	assert_array(p.character().parts.filter(func(x: Dictionary) -> bool: return x["slot"] == "hat")).has_size(1)
+
+
+func test_every_option_is_reachable_on_a_short_screen() -> void:
+	# 393 x 600: the card is shorter than its content, so it must scroll.
+	var holder: Control = auto_free(Control.new())
+	holder.size = Vector2(393, 600)
+	add_child(holder)
+	var p := AssemblyProof.new()
+	holder.add_child(p)
+	p.size = Vector2(393, 600)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var scrolls := p.find_children("*", "ScrollContainer", true, false)
+	assert_int(scrolls.size()).is_equal(1)
+	var sc := scrolls[0] as ScrollContainer
+	var bar := sc.get_v_scroll_bar()
+	assert_float(bar.max_value).override_failure_message("card should scroll on a short screen").is_greater(bar.page)
+	assert_bool(sc.get_h_scroll_bar().visible).is_false()
+	holder.queue_free()

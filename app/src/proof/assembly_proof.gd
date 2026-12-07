@@ -101,7 +101,14 @@ func _build_card(card: KuiCard) -> void:
 	var pad := MarginContainer.new()
 	for side: StringName in [&"margin_left", &"margin_right", &"margin_top", &"margin_bottom"]:
 		pad.add_theme_constant_override(side, Tokens.SPACE_4)
-	card.content.add_child(pad)
+	pad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	# On a short screen the card scrolls, so every option stays reachable (also
+	# for a screen-reader swipe, which scrolls it into view).
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	card.content.add_child(scroll)
+	scroll.add_child(pad)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override(&"separation", Tokens.SPACE_3)
 	pad.add_child(box)
