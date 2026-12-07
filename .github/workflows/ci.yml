@@ -240,6 +240,8 @@ jobs:
           path: app/bin/katoont_native.xcframework
       - name: Export Xcode project with pinned Godot
         run: IOS_STEP=export tools/build_ios_unsigned.sh
+      - name: No Godot splash image in the iOS project
+        run: python3 tools/check_ios_splash.py build/ios
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ios-xcode-project
