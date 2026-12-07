@@ -2,9 +2,20 @@
 
 Build-time cheat sheet. The controlled source is KAT-002 V2.0 in the KaToonT V2 Drive folder (draft for Sponsor approval, 7 December 2026). If this file and KAT-001 V2.0 disagree, the mandate wins. Every test is NOT TESTED until evidence is recorded; never claim a pass that did not run.
 
+## Guiding principle
+A simplified, accessible version of a professional 3D animation production environment; no modelling or animation skills needed. Studios: Character F01, Object F03, Animation F07, Scene F06, Movie F09, Sound F13, My Creations F12.
+
+## Approved catalogue (change note, 7 December 2026)
+- Colours (F02): 48 presets in six groups: Basic, Vibrant, Pastel, Skin tones (diverse), Nature, Neutral. The 20 shapes still need names; they support fill, outline, transparency, rotation, resize, layering, grouping.
+- Scene objects (F04), 100: Household furniture 12, Household appliances 12, Kitchen and food 10, Children's toys 15, School and learning 10, Nature 10, Animals 10, Transport 8, Sports and recreation 8, Decorative objects 5. Character parts, shapes and environments are separate.
+- Environments (F05): My Home (indoor) and Adventure Park (outdoor), each with day, golden hour and night moods. Two for first release; more later as content packs. Story categories: Adventure, Family & Friends, Fantasy, Comedy, Learning.
+- Transitions (F10): Fade, Slide, Zoom, Dissolve, Wipe; adjustable duration, previewable before applying.
+- Animation (F07), on articulated 3D rigs: walk, run, jump, dance, sit; wave, clap, nod, point; smile, laugh, surprise, sadness; bounce, roll, spin, float; motion paths; scale, rotate, flip, fade; camera pan, zoom, follow; rain, snow, wind, sunshine; stars, sparkles, bubbles, confetti; keyframes, easing, timing, looping.
+- Kato voice (F13, AC-F13.8): short offline voice prompts and cartoon sounds, on-screen captions, mute switch and volume cap, parent switch to turn off, no open-ended chat.
+
 ## Hard counts (verify with manifest audits, not UI)
 - 20 distinct 2D shape presets (F02), in categories, all modes.
-- 100 distinct bundled 3D scene objects (F04): household objects and furniture, household appliances, children's toys, others TBD. Variants, shapes, character parts and environments do not count.
+- 100 distinct bundled 3D scene objects (F04): split by category as in the approved catalogue below. Variants, shapes, character parts and environments do not count.
 - 2 environments and 5 story categories (F05). 5 transitions (F10). 1 to 5 scenes per movie (F09), enforced in domain, persistence and import, never silently truncated.
 - 3 modes (M01 to M03) change interface complexity only; same quality, assets and stored values. Hidden properties survive mode switches (AC-M02, AC-R04).
 
