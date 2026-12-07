@@ -1,0 +1,11 @@
+{
+  "_comment": "Every third-party component. shipped=true means it is inside the app binary. Update with docs/STACK.md and THIRD_PARTY_NOTICES.md.",
+  "components": [
+    {"name": "Godot Engine", "version": "4.8-rc2", "license": "MIT", "shipped": true,
+     "source": "https://github.com/godotengine/godot-builds/releases/tag/4.8-rc2"},
+    {"name": "GdUnit4", "version": "6.2.3", "license": "MIT", "shipped": false,
+     "source": "https://github.com/MikeSchulze/gdUnit4/releases/tag/v6.2.3"},
+    {"name": "Gitleaks", "version": "8.30.1", "license": "MIT", "shipped": false,
+     "source": "https://github.com/gitleaks/gitleaks/releases/tag/v8.30.1"}
+  ]
+}

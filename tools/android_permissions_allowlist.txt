@@ -1,0 +1,4 @@
+# Android permissions the release APK may request, one per line.
+# Empty on purpose: KaToonT needs no permission at all in Phase 0.
+# INTERNET may never be added (KAT-003 s13); check_android_permissions.sh
+# rejects it even if it appears here.

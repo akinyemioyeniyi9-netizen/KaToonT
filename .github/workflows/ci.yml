@@ -1,0 +1,115 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Read-only token; no job needs to write to the repository.
+permissions:
+  contents: read
+
+# A newer push to the same branch cancels the older run.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  guards:
+    name: Privacy and licence guards
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Secret scan (gitleaks, full history)
+        run: |
+          source tools/versions.env
+          curl -fsSL --retry 4 -o /tmp/gitleaks.tgz \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_LINUX_SHA256}  /tmp/gitleaks.tgz" | sha256sum -c -
+          tar -xzf /tmp/gitleaks.tgz -C /tmp gitleaks
+          /tmp/gitleaks git --redact --verbose --exit-code 1 .
+      - name: Guard script unit tests
+        run: python3 -m unittest discover -s tests -v
+      - name: No networking APIs in source
+        run: python3 tests/check_no_network.py
+      - name: SPDX inventory and shipped-licence check
+        run: python3 tools/spdx_inventory.py build/katoont.spdx.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: spdx-inventory
+          path: build/katoont.spdx.json
+
+  godot-tests:
+    name: GdUnit4 tests (headless, Linux)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .godot-bin
+          key: godot-linux-${{ hashFiles('tools/versions.env') }}
+      - name: Run tests
+        run: tools/run_godot_tests.sh
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gdunit4-report
+          path: app/reports/
+          if-no-files-found: ignore
+
+  android:
+    name: Android APK (no INTERNET permission)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .godot-bin
+          key: godot-linux-templates-${{ hashFiles('tools/versions.env') }}
+      - name: Fetch pinned Godot and export templates
+        run: echo "GODOT_BIN=$(tools/fetch_godot.sh linux --templates)" >> "$GITHUB_ENV"
+      - name: Throwaway debug keystore (generated here, never stored)
+        run: |
+          keytool -genkeypair -v -keystore "$RUNNER_TEMP/debug.keystore" \
+            -storepass android -keypass android -alias androiddebugkey \
+            -keyalg RSA -keysize 2048 -validity 3650 -dname "CN=Android Debug,O=Android,C=US"
+          {
+            echo "GODOT_ANDROID_KEYSTORE_DEBUG_PATH=$RUNNER_TEMP/debug.keystore"
+            echo "GODOT_ANDROID_KEYSTORE_DEBUG_USER=androiddebugkey"
+            echo "GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=android"
+          } >> "$GITHUB_ENV"
+      - name: Export APK
+        run: tools/export_android.sh
+      - name: Permission and merged-manifest check
+        run: tools/check_android_permissions.sh build/android/KaToonT-debug.apk
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: KaToonT-android-debug-apk
+          path: build/android/KaToonT-debug.apk
+          retention-days: 14
+
+  ios:
+    name: iOS unsigned IPA (macOS)
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .godot-bin
+          key: godot-macos-templates-${{ hashFiles('tools/versions.env') }}
+      - name: Fetch pinned Godot and export templates
+        run: echo "GODOT_BIN=$(tools/fetch_godot.sh macos --templates)" >> "$GITHUB_ENV"
+      - name: Export Xcode project and build unsigned IPA
+        run: tools/build_ios_unsigned.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: KaToonT-ios-unsigned-ipa
+          path: build/ios/KaToonT-unsigned.ipa
+          retention-days: 14
