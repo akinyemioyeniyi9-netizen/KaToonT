@@ -6,6 +6,10 @@ extends Control
 ## Set false to skip the launch identity (tests and tools).
 @export var play_launch_identity := true
 
+## Debug builds only: if this file exists, run the G07 benchmark on start and
+## write user://bench_report.json. Place it with adb (Android debug build).
+const BENCH_FLAG := "user://bench.flag"
+
 
 func _ready() -> void:
 	var label := $Label as Label
@@ -20,7 +24,21 @@ func _ready() -> void:
 	label.add_theme_color_override(&"font_color", Tokens.COLOR_BRAND_PAPER)
 	if BrandFonts.display() != null:
 		label.add_theme_font_override(&"font", BrandFonts.display())
+	if OS.is_debug_build() and FileAccess.file_exists(BENCH_FLAG):
+		_start_device_bench(proof)
 	if play_launch_identity:
 		var launch := LaunchScreen.new()
 		launch.name = "LaunchScreen"
 		add_child(launch)
+
+
+func _start_device_bench(proof: AssemblyProof) -> void:
+	var runner := BenchRunner.new()
+	runner.proof = proof
+	add_child(runner)
+	runner.finished.connect(func(report: Dictionary) -> void:
+		var f := FileAccess.open("user://bench_report.json", FileAccess.WRITE)
+		if f != null:
+			f.store_string(JSON.stringify(report))
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(BENCH_FLAG)))
+	runner.start()
