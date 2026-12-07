@@ -13,7 +13,7 @@ QUICK="${1:-}"
 
 if [[ ! -x "$VENV/bin/python" ]]; then
   python3.13 -m venv "$VENV"
-  "$VENV/bin/pip" install --quiet -r "$HERE/requirements.txt"
+  "$VENV/bin/pip" install --quiet --require-hashes --only-binary=:all: -r "$HERE/requirements.txt"
 fi
 PY="$VENV/bin/python"
 

@@ -13,6 +13,7 @@ Status: Phase 0 feasibility. Nothing here is a technology lock; the Sponsor lock
 | Godot export templates | 4.8-rc2 | MIT | same | SHA-512 in `tools/versions.env` |
 | GdUnit4 (tests, not shipped) | 6.2.3, commit f2e4f86 | MIT | [gdUnit4 v6.2.3](https://github.com/MikeSchulze/gdUnit4/releases/tag/v6.2.3); commit-verified by `tools/fetch_gdunit4.sh` |
 | Gitleaks (CI only) | 8.30.1 | MIT | SHA-256 in `tools/versions.env` |
+| Blender 5.2.5 LTS as the `bpy` Python module (asset pipeline only, not shipped) | 5.2.5 | GPL-3.0-or-later (tool only; outputs are ours) | [bpy 5.2.5 on PyPI](https://pypi.org/project/bpy/5.2.5/), the official Blender Foundation build; needs CPython 3.13 | SHA-256 of the wheel and every dependency in `assets/pipeline/requirements-blender.txt`, installed with `--require-hashes` |
 | Fredoka (variable, shipped) | google/fonts 4662aa0 | SIL OFL 1.1 | `app/assets/fonts/` |
 | Atkinson Hyperlegible Next (variable, shipped) | googlefonts 7925f50 | SIL OFL 1.1 | `app/assets/fonts/` |
 
@@ -30,9 +31,12 @@ KAT-003 section 4.1 says to start the M1 feasibility build on Godot 4.8 and pin 
 | JDK | Temurin 17 | GPL with Classpath Exception (tool only) | PR-02 |
 | Xcode | 26.x on the free `macos-15` or newer runner | Apple (tool only) | PR-02 |
 | Python | 3.12 | PSF (tool only) | PR-02 / PR-03 |
-| Blender | 5.2 LTS (5.2.5 in use as the `bpy` Python module for the brand pipeline, `assets/pipeline/brand/requirements.txt`) | GPL (tool only; outputs are ours) | Brand asset package; PR-05 for characters |
 | fastlane | pinned | MIT | PR-25 |
 | godot-cpp | matching 4.8 | MIT | only if a profile needs C++ |
+
+### Why the Blender Python module
+
+The pipeline runs Blender headless from scripts, never by hand, so the module build is enough: one hash-pinned `pip install` gives the same Blender on the CI runner and in the dev container, with no 400 MB archive download to verify separately. Blender 5.2 is the current LTS line (LTS releases get two years of fixes); 5.3 is newer but not LTS.
 
 ## Platform targets
 

@@ -1,8 +1,17 @@
-# KaToonT brand pipeline (development only, never shipped). All free and open source.
-# Python 3.13. bpy is Blender 5.2 LTS as a Python module (GPL; a tool, outputs are ours).
-bpy==5.2.5
-fonttools==4.69.1
-shapely==2.2.0
-CairoSVG==2.9.1
-pillow==13.0.0
-numpy==2.5.5
+# KaToonT brand pipeline (assets/pipeline/brand), development only, never shipped.
+# Blender 5.2.5 LTS (bpy) and NumPy come from the shared, hash-pinned
+# ../requirements-blender.txt; these are the extra packages the brand scripts use.
+# Install with: pip install --require-hashes --only-binary=:all: -r this file
+# Hashes are for Linux x86_64, CPython 3.13 (the CI runner and dev container).
+-r ../requirements-blender.txt
+cairocffi==1.7.1 --hash=sha256:9803a0e11f6c962f3b0ae2ec8ba6ae45e957a146a004697a1ac1bbf16b073b3f
+cairosvg==2.9.1 --hash=sha256:f91c5628e834be024a0ed4544d76261cd84016a4c73bcdf26c386495825c05a1
+cffi==2.1.1 --hash=sha256:a931079504ecc49efed7744c476a5c343a92fabf66dec2db95edb1b2fdc770e2
+cssselect2==0.10.1 --hash=sha256:25cc4494d55985d6a6da359be48da6ce98c28dcbafa2314c383ace3fc32ec868
+defusedxml==0.7.1 --hash=sha256:a352e7e428770286cc899e2542b6cdaedb2b4953ff269a210103ec58f6198a61
+fonttools==4.69.1 --hash=sha256:845682da756e7d04f194778a9bdde667f34ab12da9d51068fbc752043d125150
+pillow==13.0.0 --hash=sha256:5f56499c1a74d2b862beb0c33b8016f99d095858455df9d21583bbbc1c15b582
+pycparser==3.12 --hash=sha256:a076f3f489b39b43ed13563a1dafe42447445bec2e294154ec5c57fcdda4c85e
+shapely==2.2.0 --hash=sha256:f340e7f99aaee3df5acd6b247cddf723051a7c93d1e1ef09025b80d84e4c0ded
+tinycss2==1.5.1 --hash=sha256:3415ba0f5839c062696996998176c4a3751d18b7edaaeeb658c9ce21ec150661
+webencodings==0.6.1 --hash=sha256:7fab6269c8bf237c657876b52058ccb182e861518d1c695c1a9aaa8c1c105d5b

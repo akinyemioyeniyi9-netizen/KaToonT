@@ -1,0 +1,94 @@
+{
+  "schemaVersion": 1,
+  "generator": "assets/pipeline/kato/build_kato.py",
+  "blender": "5.2.5 LTS",
+  "status": "proposal: Kato awaits Sponsor approval (KAT-004 open decision)",
+  "budgets": {
+    "kato_triangles": 8500,
+    "hat_triangles": 1500,
+    "worn_triangles": 10000,
+    "bones": 64,
+    "influences": 4,
+    "texture_px": 1024
+  },
+  "character": {
+    "id": "kato",
+    "name": "Kato",
+    "file": "res://assets/characters/kato/kato.glb",
+    "triangles": 8154,
+    "bones": 20,
+    "animations": [
+      "idle",
+      "react",
+      "land",
+      "wave"
+    ],
+    "sockets": {
+      "hat": "hat_socket"
+    },
+    "plush_materials": [
+      "kato_plush",
+      "kato_plush_soft"
+    ]
+  },
+  "slots": {
+    "body": {
+      "required": true,
+      "parts": [
+        {
+          "id": "kato_bean",
+          "name": "Kato",
+          "default_colour": "#FF6B5A"
+        }
+      ]
+    },
+    "hat": {
+      "required": false,
+      "socket": "hat_socket",
+      "parts": [
+        {
+          "id": "hat_clapper",
+          "name": "Clapper",
+          "default_colour": "#6540C9",
+          "file": "res://assets/characters/parts/hat_clapper.glb",
+          "thumbnail": "res://assets/characters/thumbs/hat_clapper.png",
+          "triangles": 804
+        },
+        {
+          "id": "hat_cap",
+          "name": "Cap",
+          "default_colour": "#2DD4BF",
+          "file": "res://assets/characters/parts/hat_cap.glb",
+          "thumbnail": "res://assets/characters/thumbs/hat_cap.png",
+          "triangles": 956
+        },
+        {
+          "id": "hat_crown",
+          "name": "Crown",
+          "default_colour": "#F5B83D",
+          "file": "res://assets/characters/parts/hat_crown.glb",
+          "thumbnail": "res://assets/characters/thumbs/hat_crown.png",
+          "triangles": 1120
+        },
+        {
+          "id": "hat_bow",
+          "name": "Bow",
+          "default_colour": "#BBA5FF",
+          "file": "res://assets/characters/parts/hat_bow.glb",
+          "thumbnail": "res://assets/characters/thumbs/hat_bow.png",
+          "triangles": 1024
+        }
+      ]
+    }
+  },
+  "colours": [
+    "#FF6B5A",
+    "#6540C9",
+    "#9D7BFF",
+    "#2DD4BF",
+    "#FFB020",
+    "#FF8EC6",
+    "#7BD88F",
+    "#5BB8FF"
+  ]
+}
