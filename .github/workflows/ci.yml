@@ -142,6 +142,19 @@ jobs:
           xvfb-run -a "$GODOT_BIN" --audio-driver Dummy --rendering-driver opengl3 --path . \
             -s res://tools/bench.gd -- --seconds=6 --out="$RUNNER_TEMP/bench.json"
           python3 -c "import json,sys; r=json.load(open(sys.argv[1])); assert r['frames']>0 and r['p95_ms']>0, r; print(r)" "$RUNNER_TEMP/bench.json"
+      - name: KUI gallery screenshots in all three modes
+        run: |
+          GODOT_BIN="$(tools/fetch_godot.sh linux)"
+          cd app
+          "$GODOT_BIN" --headless --path . --import >/dev/null 2>&1 || true
+          xvfb-run -a "$GODOT_BIN" --audio-driver Dummy --rendering-driver opengl3 --path . \
+            -s res://tools/gallery_shot.gd -- --out="$GITHUB_WORKSPACE/build/gallery"
+          test "$(ls "$GITHUB_WORKSPACE"/build/gallery/*.png | wc -l)" -eq 3
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: kui-gallery-screenshots
+          path: build/gallery/
+          retention-days: 14
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: runtime-probe-logs
