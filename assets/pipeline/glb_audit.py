@@ -5,6 +5,10 @@
 Standard library only, so CI can run it without Blender. Checks triangles,
 bones, influences per vertex (one JOINTS set = at most 4), texture sizes,
 required clips and the hat socket, and that every manifest file exists.
+Wearable slots (PR-12b): each part keeps to its slot allowance, skinned parts
+bind only to bones Kato has, the Kato nodes a slot hides exist, and Kato in
+the heaviest possible outfit (the heaviest part of every slot, less the
+built-in parts it hides) stays within the worn budget.
 
 Usage: python3 assets/pipeline/glb_audit.py [app/assets]   (exit 1 on failure)
 """
@@ -90,22 +94,55 @@ def audit(assets: Path) -> list[str]:
         if socket not in nodes:
             errors.append(f"Kato has no socket bone {socket}")
 
+    kato_mesh_nodes = {n.get("name") for n in doc.get("nodes", []) if "mesh" in n}
+    kato_bones = {doc["nodes"][j].get("name") for skin in doc.get("skins", []) for j in skin["joints"]}
+    slot_limits = budgets.get("slot_triangles", {})
+    worst = kato_tris
     for slot, spec in manifest["slots"].items():
+        limit = slot_limits.get(slot, budgets["hat_triangles"])
+        hidden = 0
+        for node in spec.get("replaces", []):
+            if node not in kato_mesh_nodes:
+                errors.append(f"slot {slot} hides {node}, which Kato does not have")
+        if spec.get("replaces"):
+            hidden = sum(triangles({"meshes": [m], "accessors": doc["accessors"]}) for m in doc["meshes"]
+                         if m.get("name") in spec["replaces"])
+            if hidden != spec.get("replaced_triangles", hidden):
+                errors.append(f"slot {slot}: manifest says the hidden parts have {spec['replaced_triangles']} "
+                              f"triangles, Kato's GLB has {hidden}")
+        heaviest = 0
         for part in spec["parts"]:
+            if "thumbnail" in part and not res(part["thumbnail"]).exists():
+                errors.append(f"{part['id']}: thumbnail missing")
             if "file" not in part:
                 continue
             pdoc, pblob = read_glb(res(part["file"]))
             t = triangles(pdoc)
-            if t > budgets["hat_triangles"]:
-                errors.append(f"{part['id']}: {t} triangles > {budgets['hat_triangles']}")
-            if kato_tris + t > budgets["worn_triangles"]:
-                errors.append(f"Kato wearing {part['id']}: {kato_tris + t} triangles > {budgets['worn_triangles']}")
+            heaviest = max(heaviest, t)
+            if t != part.get("triangles", t):
+                errors.append(f"{part['id']}: GLB has {t} triangles, manifest says {part['triangles']}")
+            if t > limit:
+                errors.append(f"{part['id']}: {t} triangles > {limit} (slot {slot})")
             for name, w, h in image_sizes(pdoc, pblob):
                 if max(w, h) > budgets["texture_px"]:
                     errors.append(f"{part['id']} texture {name} too large")
-            thumb = res(part["thumbnail"])
-            if not thumb.exists():
-                errors.append(f"{part['id']}: thumbnail missing")
+            for mesh in pdoc.get("meshes", []):
+                for prim in mesh["primitives"]:
+                    if "JOINTS_1" in prim["attributes"]:
+                        errors.append(f"{part['id']}: more than {budgets['influences']} influences per vertex")
+            if spec.get("attach") == "skinned":
+                skins = pdoc.get("skins", [])
+                if not skins:
+                    errors.append(f"{part['id']}: skinned slot but the GLB has no skin")
+                for skin in skins:
+                    names = {pdoc["nodes"][j].get("name") for j in skin["joints"]}
+                    if len(names) > budgets["bones"]:
+                        errors.append(f"{part['id']}: {len(names)} bones > {budgets['bones']}")
+                    if not names <= kato_bones:
+                        errors.append(f"{part['id']}: binds bones Kato lacks: {sorted(names - kato_bones)}")
+        worst += max(0, heaviest - hidden)
+    if worst > budgets["worn_triangles"]:
+        errors.append(f"Kato in the heaviest outfit: {worst} triangles > {budgets['worn_triangles']}")
     return errors
 
 
