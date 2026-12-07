@@ -63,7 +63,7 @@ BUDGET = {
     "influences": 4,
     "texture_px": 1024,
     # Per-slot allowances that keep the heaviest outfit within worn_triangles.
-    "slot_triangles": {"hat": 850, "ears": 600, "eyewear": 310, "neck": 360, "feet": 270, "tail": 240},
+    "slot_triangles": {"hat": 850, "ears": 600, "eyewear": 310, "neck": 360, "feet": 400, "tail": 240},
 }
 
 
@@ -197,89 +197,200 @@ def assign(obj: bpy.types.Object, mat: bpy.types.Material) -> None:
 
 
 # --------------------------------------------------------------------------- #
-# Kato body: one soft clay bean (metaballs fused, remeshed, quad-flowed)
+# Kato body: a soft plush figure with human proportions (about three heads
+# tall): head, neck, torso, arms and legs fused into one clay surface (voxel
+# union, volume-kept smoothing, quad-flowed); hands are separate soft pieces.
 # --------------------------------------------------------------------------- #
 
-def _bean(segments: int = 64, rings: int = 48) -> bpy.types.Object:
-    """The bean: a capsule-like superellipsoid, fuller low, leaning back a touch."""
+# Landmarks in metres (Blender axes: Z up, the front is -Y). Mirrored on X
+# for the right side. The face, sockets, rig and every wearable part are
+# placed from these and from ray casts against the fused surface.
+ANATOMY = {
+    "head_centre": Vector((0.0, 0.0, 1.69)),
+    "head_radii": (0.315, 0.29, 0.31),     # crown at 2.0 m, chin at 1.38 m
+    "neck": (Vector((0.0, 0.015, 1.27)), Vector((0.0, 0.0, 1.52)), 0.080),
+    "torso_centre": Vector((0.0, 0.005, 1.05)),
+    "torso_radii": (0.215, 0.15, 0.30),
+    "shoulder": Vector((0.24, 0.01, 1.215)),
+    "elbow": Vector((0.315, 0.035, 0.965)),
+    "wrist": Vector((0.35, -0.01, 0.75)),
+    "hip": Vector((0.118, 0.0, 0.84)),
+    "knee": Vector((0.122, -0.012, 0.465)),
+    "ankle": Vector((0.125, 0.012, 0.115)),
+    # Foot: ellipsoid radii, centre and toe-out yaw (degrees).
+    "foot_radii": (0.088, 0.15, 0.066),
+    "foot_centre": Vector((0.13, -0.05, 0.066)),
+    "foot_yaw": 8.0,
+    # Face (z heights on the front of the head; x for the left side).
+    "eye_radius": 0.07,
+    "eye": (0.118, 1.665),
+    "brow": (0.12, 1.752),
+    "nose": 1.598,
+    "mouth": 1.538,
+    "cheek": (0.175, 1.588),
+    # Ears high on the sides of the head; the crest at the front of the crown.
+    "ear_ray": (Vector((0.62, 0.04, 2.20)), Vector((-0.62, 0.0, -0.52))),
+    "crest_y": -0.10,
+    # Felt tummy patch and the tail.
+    "belly": (0.0, 0.99, 0.125, 0.145),
+    "tail_z": 0.86,
+}
+
+# How much smaller the old head-sized parts are on the new head (ears, crest).
+HEAD_SCALE = 0.62
+
+
+def _capsule(name: str, a: Vector, b: Vector, ra: float, rb: float, steps: int = 0,
+             bulge: float = 0.0) -> list:
+    """Spheres along a segment (radius ra at a to rb at b, with an optional
+    mid bulge); the voxel union below turns them into one smooth limb."""
+    length = (b - a).length
+    steps = steps or max(3, int(length / 0.025))
+    out = []
+    for i in range(steps + 1):
+        t = i / steps
+        r = ra + (rb - ra) * t + bulge * math.sin(math.pi * t) ** 2
+        s = uv_sphere(f"{name}{i}", r, 16, 10)
+        s.location = a.lerp(b, t)
+        apply_all(s)
+        out.append(s)
+    return out
+
+
+def _head() -> bpy.types.Object:
+    """A round cranium with soft full cheeks, narrowing to a small chin."""
+    rx, ry, rz = ANATOMY["head_radii"]
     bm = bmesh.new()
-    bmesh.ops.create_uvsphere(bm, u_segments=segments, v_segments=rings, radius=1.0)
+    bmesh.ops.create_uvsphere(bm, u_segments=48, v_segments=32, radius=1.0)
+    for v in bm.verts:
+        x, y, z = v.co
+        low = max(0.0, -z)
+        jaw = 1.0 - 0.20 * low ** 1.6           # narrower towards the chin
+        cheek = 1.0 + 0.05 * math.exp(-((z + 0.25) / 0.25) ** 2)  # full cheeks
+        back = 1.06 if y > 0 and z > -0.2 else 1.0  # rounder back of the head
+        nx = x * rx * jaw * cheek
+        ny = y * ry * (back if y > 0 else 1.0) * (1.0 - 0.10 * low ** 2)
+        nz = z * rz
+        if y < 0:
+            ny -= 0.02 * low * (-y)               # chin a touch forward
+        v.co = ANATOMY["head_centre"] + Vector((nx, ny, nz))
+    return mesh_object("Head", bm)
+
+
+def _torso() -> bpy.types.Object:
+    """Chest, a soft waist and a rounded seat; shoulders slope (relaxed)."""
+    rx, ry, rz = ANATOMY["torso_radii"]
+    bm = bmesh.new()
+    bmesh.ops.create_uvsphere(bm, u_segments=40, v_segments=28, radius=1.0)
     for v in bm.verts:
         x, y, z = v.co
         rho = math.hypot(x, y)
         if rho > 1e-6:
-            full = (1.0 - abs(z) ** 2.5) ** (1 / 2.5)  # fuller sides than a sphere
+            full = (1.0 - abs(z) ** 2.6) ** (1 / 2.6)  # boxier than a sphere
             x, y = x / rho * full, y / rho * full
-        sx = 0.66 * (1.0 - 0.07 * z)   # a little wider at the bottom
-        sy = 0.54 * (1.0 - 0.05 * z)
-        nx, ny = x * sx, y * sy
-        ny += 0.05 * z                                   # crown leans back
-        ny -= 0.045 * math.exp(-((z + 0.30) / 0.45) ** 2)  # soft tummy
-        v.co = Vector((nx, ny, (z + 1.0) * 1.0))
-    return mesh_object("Bean", bm)
+        # Width by height: chest 1.0, waist 0.90, hips 0.98.
+        w = 0.90 + 0.10 * math.exp(-((z - 0.45) / 0.35) ** 2) + 0.08 * math.exp(-((z + 0.6) / 0.3) ** 2)
+        d = 1.0 + 0.06 * math.exp(-((z - 0.35) / 0.3) ** 2)
+        ny = y * ry * d
+        if y < 0:
+            ny -= 0.022 * math.exp(-((z + 0.15) / 0.35) ** 2)  # soft round tummy
+        else:
+            ny += 0.03 * math.exp(-((z + 0.75) / 0.25) ** 2)   # seat
+        v.co = ANATOMY["torso_centre"] + Vector((x * rx * w, ny, z * rz))
+    return mesh_object("Torso", bm)
 
 
 def build_body() -> bpy.types.Object:
-    pieces = [_bean()]
-    # Feet: rounded and planted, toes slightly out.
+    A = ANATOMY
+    pieces = [_head(), _torso()]
+    na, nb, nr = A["neck"]
+    pieces += _capsule("Neck", na, nb, nr * 1.08, nr * 0.95)
     for s in (-1, 1):
-        f = ellipsoid(f"Foot{s}", (0.19, 0.26, 0.14), 24, 16)
-        f.rotation_euler = (0, 0, math.radians(-10 * s))
-        f.location = (0.27 * s, -0.12, 0.12)
-        apply_all(f)
-        pieces.append(f)
-    # Arms: short, soft and relaxed, ending in four-digit mittens (KAT-004).
-    for s in (-1, 1):
-        shoulder = Vector((0.50 * s, -0.02, 0.98))
-        hand = Vector((0.80 * s, -0.08, 0.60))
-        axis = hand - shoulder
-        arm = ellipsoid(f"Arm{s}", (0.13, 0.13, axis.length * 0.62), 20, 14)
-        arm.rotation_mode = "QUATERNION"
-        arm.rotation_quaternion = axis.to_track_quat("Z", "Y")
-        arm.location = (shoulder + hand) / 2
-        apply_all(arm)
-        pieces.append(arm)
-        mitt = ellipsoid(f"Mitt{s}", (0.14, 0.12, 0.15), 20, 14)
-        mitt.location = hand + Vector((0.01 * s, 0, -0.03))
-        apply_all(mitt)
-        pieces.append(mitt)
-        for i, dx in enumerate((-0.055, 0.0, 0.055)):
-            b = uv_sphere(f"Finger{s}{i}", 0.06, 12, 8)
-            b.location = hand + Vector((dx + 0.03 * s, -0.03, -0.15 + abs(dx) * 0.5))
-            apply_all(b)
-            pieces.append(b)
-        th = uv_sphere(f"Thumb{s}", 0.065, 12, 8)
-        th.location = hand + Vector((-0.04 * s, -0.11, -0.0))
-        apply_all(th)
-        pieces.append(th)
+        def m(v: Vector) -> Vector:
+            return Vector((v.x * s, v.y, v.z))
+        # Shoulder cap rounds the join between torso and arm.
+        cap = ellipsoid(f"Shoulder{s}", (0.10, 0.08, 0.07), 16, 10)
+        cap.location = m(A["shoulder"]) + Vector((-0.045 * s, 0, 0.0))
+        apply_all(cap)
+        pieces.append(cap)
+        pieces += _capsule(f"UpperArm{s}", m(A["shoulder"]), m(A["elbow"]), 0.066, 0.052, bulge=0.004)
+        pieces += _capsule(f"Forearm{s}", m(A["elbow"]), m(A["wrist"]), 0.052, 0.041, bulge=0.005)
+        pieces += _capsule(f"Thigh{s}", m(A["hip"]) + Vector((0, 0, 0.04)), m(A["knee"]), 0.100, 0.072)
+        pieces += _capsule(f"Shin{s}", m(A["knee"]), m(A["ankle"]), 0.074, 0.054, bulge=0.010)
+        foot = ellipsoid(f"Foot{s}", A["foot_radii"], 24, 16)
+        foot.rotation_euler = (0, 0, math.radians(-A["foot_yaw"] * s))
+        foot.location = m(A["foot_centre"])
+        apply_all(foot)
+        pieces.append(foot)
     body = join(pieces, "Kato_Body")
-    # Fuse into one soft clay surface: voxel union, then round the seams.
+    # Fuse into one soft clay surface: voxel union, then round the seams
+    # while keeping volume (thin limbs must not shrink away).
     rm = body.modifiers.new("Remesh", "REMESH")
     rm.mode = "VOXEL"
-    rm.voxel_size = 0.012
+    rm.voxel_size = 0.008
     rm.adaptivity = 0.0
     apply_modifiers(body)
-    sm = body.modifiers.new("Fillet", "SMOOTH")
-    sm.factor = 1.0
-    sm.iterations = 14
+    sm = body.modifiers.new("Fillet", "LAPLACIANSMOOTH")
+    sm.lambda_factor = 0.6
+    sm.iterations = 6
+    sm.use_volume_preserve = True
     apply_modifiers(body)
     # Flatten the soles so he stands on the floor.
     zmin = min(v.co.z for v in body.data.vertices)
     for v in body.data.vertices:
         v.co.z -= zmin
-        if v.co.z < 0.025:
+        if v.co.z < 0.02:
             v.co.z *= 0.25
     activate(body)
     before = len(body.data.polygons)
-    bpy.ops.object.quadriflow_remesh(target_faces=2250, seed=7, use_preserve_sharp=False,
+    bpy.ops.object.quadriflow_remesh(target_faces=BODY_QUADS, seed=7, use_preserve_sharp=False,
                                      use_preserve_boundary=False, smooth_normals=True)
     if len(body.data.polygons) == before:
         dec = body.modifiers.new("Decimate", "DECIMATE")
-        dec.ratio = 5200 / max(1, before * 2)
+        dec.ratio = BODY_QUADS * 2 / max(1, before * 2)
         apply_modifiers(body)
     print("body faces", before, "->", len(body.data.polygons), "tris", tri_count(body))
     shade_smooth(body)
     return body
+
+
+BODY_QUADS = 1900
+
+
+def build_hands(mats) -> dict:
+    """Soft four-fingered hands with a thumb: a padded palm and rounded
+    fingers that curl a little, relaxed. Rigid to hand.L / hand.R."""
+    import wearables as W  # sweep() lives with the parts; no cycle at call time
+    out = {}
+    A = ANATOMY
+    for side, s in (("L", 1), ("R", -1)):
+        wrist = Vector((A["wrist"].x * s, A["wrist"].y, A["wrist"].z))
+        down = (Vector((0.012 * s, -0.012, -1.0))).normalized()
+        inward = Vector((-s, 0, 0))          # the palm faces the thigh
+        front = Vector((0, -1, 0))
+        pieces = []
+        palm = ellipsoid(f"Palm.{side}", (0.026, 0.044, 0.050), 10, 7)
+        palm.location = wrist + down * 0.052
+        apply_all(palm)
+        pieces.append(palm)
+        # Four fingers across the palm, front to back, tips curling inward.
+        for i, (dy, length, r) in enumerate(((-0.030, 0.060, 0.0125), (-0.010, 0.066, 0.0130),
+                                             (0.010, 0.062, 0.0125), (0.029, 0.050, 0.0115))):
+            base = wrist + down * 0.088 + front * (-dy) + inward * 0.002
+            pts = [base, base + down * (length * 0.55) + inward * 0.006,
+                   base + down * length + inward * 0.020]
+            pieces.append(W.sweep(f"Finger{i}.{side}", pts, [r, r * 0.95, r * 0.85], 6, cap_start=False,
+                                  cap_end=True, tip=0.9, up_hint=inward))
+        tb = wrist + down * 0.045 + front * 0.036 + inward * 0.010
+        tpts = [tb, tb + down * 0.030 + front * 0.016 + inward * 0.012,
+                tb + down * 0.056 + front * 0.012 + inward * 0.024]
+        pieces.append(W.sweep(f"Thumb.{side}", tpts, [0.015, 0.014, 0.012], 6, cap_start=False, cap_end=True,
+                              tip=0.9, up_hint=inward))
+        hand = join(pieces, f"Kato_Hand.{side}")
+        shade_smooth(hand)
+        assign(hand, mats["soft"])
+        out[f"hand.{side}"] = hand
+    return out
 
 
 def surface_hit(body: bpy.types.Object, origin: Vector, direction: Vector):
@@ -351,13 +462,14 @@ def polar_uv(obj: bpy.types.Object) -> None:
 
 def build_face(body, mats) -> dict:  # noqa: C901
     parts = {}
-    eye_r = 0.215
+    A = ANATOMY
+    eye_r = A["eye_radius"]
     eye_pos = {}
     for side, s in (("L", 1), ("R", -1)):
-        loc, n = front_hit(body, 0.265 * s, 1.37)
-        centre = loc - n * (eye_r * 0.42)
-        direction = (FWD + Vector((0.12 * s, 0, 0.02))).normalized()
-        eye = uv_sphere(f"Kato_Eye.{side}", eye_r, 20, 12)
+        loc, n = front_hit(body, A["eye"][0] * s, A["eye"][1])
+        centre = loc - n * (eye_r * 0.45)
+        direction = (FWD + Vector((0.14 * s, 0, 0.0))).normalized()
+        eye = uv_sphere(f"Kato_Eye.{side}", eye_r, 18, 10)
         polar_uv(eye)
         eye.rotation_mode = "QUATERNION"
         eye.rotation_quaternion = look_rotation(direction)
@@ -369,49 +481,61 @@ def build_face(body, mats) -> dict:  # noqa: C901
 
         # Upper lid: a soft shell over the top of the eye, rotated open.
         bm = bmesh.new()
-        bmesh.ops.create_uvsphere(bm, u_segments=16, v_segments=10, radius=eye_r * 1.07, calc_uvs=True)
+        bmesh.ops.create_uvsphere(bm, u_segments=14, v_segments=8, radius=eye_r * 1.07, calc_uvs=True)
         bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.z < -0.002], context="VERTS")
-        bmesh.ops.solidify(bm, geom=bm.faces[:], thickness=0.012)
+        bmesh.ops.solidify(bm, geom=bm.faces[:], thickness=0.006)
         lid = mesh_object(f"Kato_Lid.{side}", bm)
         shade_smooth(lid)
         # Open pose: the shell's rim faces forward-down, covering the top ~18%.
         lid.rotation_mode = "QUATERNION"
-        lid.rotation_quaternion = look_rotation(direction) @ Quaternion((1, 0, 0), math.radians(-62))
+        lid.rotation_quaternion = look_rotation(direction) @ Quaternion((1, 0, 0), math.radians(-58))
         lid.location = centre
         apply_all(lid)
         assign(lid, mats["soft"])
         parts[f"lid.{side}"] = lid
 
-        # Brow: a short, soft violet bean, tilted for a friendly look.
-        bloc, bn = front_hit(body, 0.28 * s, 1.66)
-        brow = ellipsoid(f"Kato_Brow.{side}", (0.11, 0.035, 0.032), 10, 6)
+        # Brow: a slim soft arch, a little higher at the inner end (friendly).
+        bloc, bn = front_hit(body, A["brow"][0] * s, A["brow"][1])
+        brow = ellipsoid(f"Kato_Brow.{side}", (0.048, 0.010, 0.0105), 10, 4)
+        for v in brow.data.vertices:
+            v.co.z -= 1.6 * v.co.x ** 2   # arch
         brow.rotation_mode = "QUATERNION"
-        brow.rotation_quaternion = look_rotation(-bn) @ Quaternion((0, 1, 0), math.radians(-10 * s))
-        brow.location = bloc + bn * 0.006
+        brow.rotation_quaternion = look_rotation(-bn) @ Quaternion((0, 1, 0), math.radians(6 * s))
+        brow.location = bloc + bn * 0.004
         apply_all(brow)
         assign(brow, mats["brow"])
         parts[f"brow.{side}"] = brow
 
         # Cheek: a soft blush pad, mostly sunk into the plush.
-        cloc, cn = front_hit(body, 0.42 * s, 1.13)
-        cheek = ellipsoid(f"Kato_Cheek.{side}", (0.085, 0.022, 0.06), 10, 6)
+        cloc, cn = front_hit(body, A["cheek"][0] * s, A["cheek"][1])
+        cheek = ellipsoid(f"Kato_Cheek.{side}", (0.042, 0.010, 0.028), 8, 5)
         cheek.rotation_mode = "QUATERNION"
         cheek.rotation_quaternion = look_rotation(-cn)
-        cheek.location = cloc - cn * 0.004
+        cheek.location = cloc - cn * 0.002
         apply_all(cheek)
         assign(cheek, mats["blush"])
         parts[f"cheek.{side}"] = cheek
 
-    # Mouth: a small open smile, a curved tube that hugs the surface.
+    # Nose: a small soft button, the body's own plush.
+    nloc, nn = front_hit(body, 0.0, A["nose"])
+    nose = ellipsoid("Kato_Nose", (0.030, 0.022, 0.022), 8, 6)
+    nose.rotation_mode = "QUATERNION"
+    nose.rotation_quaternion = look_rotation(-nn)
+    nose.location = nloc + nn * 0.010
+    apply_all(nose)
+    assign(nose, mats["soft"])
+    parts["nose"] = nose
+
+    # Mouth: a small closed smile, a curved tube that hugs the surface.
     bm = bmesh.new()
     rings = []
-    samples, ring_n, tube_r = 14, 8, 0.022
+    samples, ring_n, tube_r = 12, 6, 0.0085
     for i in range(samples + 1):
         t = i / samples
-        x = (t - 0.5) * 0.26
-        z = 1.125 + 1.6 * x * x
+        x = (t - 0.5) * 0.11
+        z = A["mouth"] + 4.2 * x * x
         loc, n = front_hit(body, x, z)
-        centre = loc - n * 0.004
+        centre = loc - n * 0.002
         tangent = Vector((1, 0, 0))
         side_v = n.cross(tangent).normalized()
         ring = []
@@ -437,9 +561,9 @@ def build_face(body, mats) -> dict:  # noqa: C901
 def build_belly(body, mats) -> list:
     """Felt belly patch, sewn on with a running stitch (KAT-004 plush finish)."""
     out = []
-    cx, cz, rx, rz = 0.0, 0.66, 0.30, 0.31
+    cx, cz, rx, rz = ANATOMY["belly"]
     bm = bmesh.new()
-    ring_n, rad_n = 32, 5
+    ring_n, rad_n = 24, 4
     centre_loc, centre_n = front_hit(body, cx, cz)
     grid = []
     for r in range(rad_n + 1):
@@ -450,8 +574,8 @@ def build_belly(body, mats) -> list:
             x = cx + math.cos(a) * rx * t
             z = cz + math.sin(a) * rz * t
             loc, n = front_hit(body, x, z)
-            puff = 0.016 * (1 - t ** 3)  # slightly stuffed in the middle
-            row.append(bm.verts.new(loc + n * (0.004 + puff)))
+            puff = 0.008 * (1 - t ** 3)  # slightly stuffed in the middle
+            row.append(bm.verts.new(loc + n * (0.003 + puff)))
         grid.append(row)
     for k in range(ring_n):
         bm.faces.new((grid[0][0], grid[1][(k + 1) % ring_n], grid[1][k]))
@@ -476,7 +600,7 @@ def build_belly(body, mats) -> list:
 
     # Running stitch just inside the edge.
     bm = bmesh.new()
-    count = 18
+    count = 12
     for k in range(count):
         a = 2 * math.pi * (k + 0.25) / count
         x = cx + math.cos(a) * rx * 0.88
@@ -484,12 +608,12 @@ def build_belly(body, mats) -> list:
         loc, n = front_hit(body, x, z)
         tangent = Vector((-math.sin(a) * rx, 0, math.cos(a) * rz)).normalized()
         tmp = bmesh.new()
-        bmesh.ops.create_uvsphere(tmp, u_segments=6, v_segments=4, radius=1.0)
+        bmesh.ops.create_uvsphere(tmp, u_segments=6, v_segments=3, radius=1.0)
         for v in tmp.verts:
-            v.co = Vector((v.co.x * 0.032, v.co.y * 0.008, v.co.z * 0.009))
+            v.co = Vector((v.co.x * 0.017, v.co.y * 0.005, v.co.z * 0.005))
         rot = look_rotation(-n, tangent.cross(-n))
         # map local X along the stitch tangent
-        m = Matrix.Translation(loc + n * 0.022) @ rot.to_matrix().to_4x4()
+        m = Matrix.Translation(loc + n * 0.013) @ rot.to_matrix().to_4x4()
         bmesh.ops.transform(tmp, matrix=m, verts=tmp.verts[:])
         me_tmp = bpy.data.meshes.new("tmp")
         tmp.to_mesh(me_tmp)
@@ -503,47 +627,55 @@ def build_belly(body, mats) -> list:
     return out
 
 
+def ear_anchor(body, s: int):
+    """Where an ear roots on the head (shared with the wearable ears)."""
+    origin, direction = ANATOMY["ear_ray"]
+    loc, n = surface_hit(body, Vector((origin.x * s, origin.y, origin.z)),
+                         Vector((direction.x * s, direction.y, direction.z)))
+    out_dir = (n + Vector((0, 0, 0.9))).normalized()
+    return loc, out_dir
+
+
+def tail_anchor(body):
+    return surface_hit(body, Vector((0, 3.0, ANATOMY["tail_z"])), Vector((0, -1, 0)))
+
+
 def build_ears_tuft_tail(body, mats) -> dict:
     parts = {}
+    k = HEAD_SCALE
     for side, s in (("L", 1), ("R", -1)):
-        loc, n = surface_hit(body, Vector((1.5 * s, 0.05, 1.86)), Vector((-s, 0, -0.35)))
-        out_dir = (n + Vector((0, 0, 0.9))).normalized()
-        ear = ellipsoid(f"Kato_Ear.{side}", (0.13, 0.06, 0.12), 14, 8)
+        loc, out_dir = ear_anchor(body, s)
+        ear = ellipsoid(f"Kato_Ear.{side}", (0.13 * k, 0.06 * k, 0.12 * k), 14, 8)
         ear.rotation_mode = "QUATERNION"
         ear.rotation_quaternion = look_rotation(FWD + Vector((0.25 * s, 0, 0)), out_dir)
-        ear.location = loc + out_dir * 0.075
+        ear.location = loc + out_dir * 0.075 * k
         apply_all(ear)
         assign(ear, mats["soft"])
-        inner = ellipsoid(f"Kato_EarInner.{side}", (0.085, 0.02, 0.075), 10, 6)
+        inner = ellipsoid(f"Kato_EarInner.{side}", (0.085 * k, 0.02 * k, 0.075 * k), 10, 6)
         inner.rotation_mode = "QUATERNION"
         inner.rotation_quaternion = look_rotation(FWD + Vector((0.25 * s, 0, 0)), out_dir)
-        inner.location = loc + out_dir * 0.085 + (FWD + Vector((0.25 * s, 0, 0))).normalized() * 0.045
+        inner.location = loc + out_dir * 0.085 * k + (FWD + Vector((0.25 * s, 0, 0))).normalized() * 0.045 * k
         apply_all(inner)
         assign(inner, mats["inner_ear"])
         parts[f"ear.{side}"] = [ear, inner]
 
-    # Head tuft: three soft curls peeking out at the front of the crown.
+    # Head crest: three soft curls peeking out at the front of the crown.
     tufts = []
     for i, (x, tilt, h) in enumerate(((-0.07, -22, 0.15), (0.0, 0, 0.19), (0.075, 20, 0.14))):
-        loc, n = surface_hit(body, Vector((x, -0.25, 3.0)), Vector((0, 0, -1)))
-        t = ellipsoid(f"Kato_Tuft{i}", (0.045, 0.05, h * 0.55), 8, 6)
+        loc, n = surface_hit(body, Vector((x * k, ANATOMY["crest_y"], 3.0)), Vector((0, 0, -1)))
+        t = ellipsoid(f"Kato_Tuft{i}", (0.045 * k, 0.05 * k, h * 0.55 * k), 8, 6)
         t.rotation_mode = "QUATERNION"
         t.rotation_quaternion = Quaternion((0, 1, 0), math.radians(tilt)) @ Quaternion((1, 0, 0), math.radians(28))
-        t.location = loc + Vector((0, -0.02, h * 0.35))
+        t.location = loc + Vector((0, -0.02 * k, h * 0.35 * k))
         apply_all(t)
         tufts.append(t)
-    activate(tufts[0])
-    for t in tufts[1:]:
-        t.select_set(True)
-    bpy.ops.object.join()
-    tuft = bpy.context.view_layer.objects.active
-    tuft.name = "Kato_Tuft"
+    tuft = join(tufts, "Kato_Tuft")
     assign(tuft, mats["soft"])
     parts["tuft"] = tuft
 
-    loc, n = surface_hit(body, Vector((0, 3.0, 0.42)), Vector((0, -1, 0)))
-    tail = uv_sphere("Kato_Tail", 0.11, 12, 8)
-    tail.location = loc + n * 0.06
+    loc, n = tail_anchor(body)
+    tail = uv_sphere("Kato_Tail", 0.07, 12, 8)
+    tail.location = loc + n * 0.035
     apply_all(tail)
     assign(tail, mats["soft"])
     parts["tail"] = tail
@@ -839,7 +971,8 @@ def render(path: Path, res: int = 768, samples: int = 64, transparent: bool = Fa
 # Rig: one shared armature (21 bones; budget 64) with a hat socket
 # --------------------------------------------------------------------------- #
 
-BODY_DEFORM = ["body", "chest", "head", "arm.L", "hand.L", "arm.R", "hand.R", "foot.L", "foot.R"]
+BODY_DEFORM = ["body", "chest", "head"] + [f"{b}.{s}" for s in ("L", "R")
+                                          for b in ("arm", "forearm", "leg", "shin", "foot")]
 
 
 def build_rig(k: dict) -> bpy.types.Object:
@@ -862,10 +995,13 @@ def build_rig(k: dict) -> bpy.types.Object:
             b.parent = eb[parent]
         return b
 
+    A = ANATOMY
     bone("root", (0, 0, 0), (0, 0.3, 0), deform=False)
-    bone("body", (0, 0, 0), (0, 0, 0.95), "root")
-    bone("chest", (0, 0, 0.95), (0, 0, 1.30), "body")
-    bone("head", (0, 0, 1.30), (0, 0, top.z), "chest")
+    # Pelvis and spine; the legs hang from the root so a squash of the body
+    # (breathing, landing) never shortens them.
+    bone("body", (0, 0, 0.84), (0, 0, 1.10), "root")
+    bone("chest", (0, 0, 1.10), (0, 0, 1.36), "body")
+    bone("head", (0, 0, 1.40), (0, 0, top.z), "chest")
     # The socket sits a little into the crown so hats seat, with a jaunty tilt.
     sock = top + Vector((0, 0, -0.10))
     tilt = Quaternion((0, 1, 0), math.radians(9)) @ Quaternion((1, 0, 0), math.radians(-7))
@@ -878,17 +1014,23 @@ def build_rig(k: dict) -> bpy.types.Object:
         bone(f"brow.{side}", bc, bc + Vector((0, 0, 0.08)), "head")
         ear = k["extra"][f"ear.{side}"][0]
         ec = sum((v.co for v in ear.data.vertices), Vector()) / len(ear.data.vertices)
-        bone(f"ear.{side}", ec - Vector((0.05 * s, 0, 0.06)), ec + Vector((0.04 * s, 0, 0.08)), "head")
-        bone(f"arm.{side}", (0.46 * s, -0.02, 1.0), (0.66 * s, -0.05, 0.78), "chest")
-        bone(f"hand.{side}", (0.66 * s, -0.05, 0.78), (0.82 * s, -0.09, 0.50), f"arm.{side}")
-        bone(f"foot.{side}", (0.27 * s, -0.02, 0.22), (0.27 * s, -0.30, 0.10), "root")
+        bone(f"ear.{side}", ec - Vector((0.05 * s, 0, 0.06)) * HEAD_SCALE, ec + Vector((0.04 * s, 0, 0.08)) * HEAD_SCALE, "head")
+        def m(v):
+            return Vector((v.x * s, v.y, v.z))
+        bone(f"arm.{side}", m(A["shoulder"]), m(A["elbow"]), "chest")
+        bone(f"forearm.{side}", m(A["elbow"]), m(A["wrist"]), f"arm.{side}")
+        bone(f"hand.{side}", m(A["wrist"]), m(A["wrist"]) + Vector((0.012 * s, -0.012, -0.15)), f"forearm.{side}")
+        bone(f"leg.{side}", m(A["hip"]), m(A["knee"]), "root")
+        bone(f"shin.{side}", m(A["knee"]), m(A["ankle"]), f"leg.{side}")
+        toe = m(A["foot_centre"]) + Matrix.Rotation(math.radians(-A["foot_yaw"] * s), 3, "Z") @ Vector((0, -0.15, 0))
+        bone(f"foot.{side}", m(A["ankle"]), Vector((toe.x, toe.y, 0.04)), f"shin.{side}")
     # Head crest (the three curls): its own bone so it can follow through.
     tv = k["extra"]["tuft"].data.vertices
     tc = sum((v.co for v in tv), Vector()) / len(tv)
     tb = Vector((tc.x, tc.y, min(v.co.z for v in tv)))
     bone("tuft", tb, tb + Vector((0, -0.03, 0.16)), "head")
     tl = sum((v.co for v in k["extra"]["tail"].data.vertices), Vector()) / len(k["extra"]["tail"].data.vertices)
-    bone("tail", tl - Vector((0, 0.08, 0)), tl + Vector((0, 0.10, 0.02)), "body")
+    bone("tail", tl - Vector((0, 0.05, 0)), tl + Vector((0, 0.07, 0.015)), "body")
     bpy.ops.object.mode_set(mode="OBJECT")
     return rig
 
@@ -921,15 +1063,15 @@ def _transfer_weights(dst: bpy.types.Object, src: bpy.types.Object, rig) -> None
     _armature_modifier(dst, rig)
 
 
-# Heat weights let the arms reach up the sides of the head, so raising an arm
-# pulled the skin under the ear away from it (seen on the Say hello wave).
-# Arm and hand influence fades out between these heights (metres).
-ARM_WEIGHT_FULL_BELOW = 1.05
-ARM_WEIGHT_NONE_ABOVE = 1.66
+# Heat weights can let the arms reach up the neck, so raising an arm would
+# pull the skin under the chin with it (seen on the Say hello wave). Arm
+# influence fades out between these heights (metres), above the shoulder.
+ARM_WEIGHT_FULL_BELOW = 1.30
+ARM_WEIGHT_NONE_ABOVE = 1.42
 
 
 def _confine_arm_weights(body: bpy.types.Object) -> None:
-    arm_groups = {vg.index for vg in body.vertex_groups if vg.name.split(".")[0] in ("arm", "hand")}
+    arm_groups = {vg.index for vg in body.vertex_groups if vg.name.split(".")[0] in ("arm", "forearm", "hand")}
     span = ARM_WEIGHT_NONE_ABOVE - ARM_WEIGHT_FULL_BELOW
     for v in body.data.vertices:
         u = max(0.0, min(1.0, (ARM_WEIGHT_NONE_ABOVE - v.co.z) / span))
@@ -977,6 +1119,8 @@ def skin(k: dict, rig: bpy.types.Object) -> None:
         for o in k["extra"][f"ear.{side}"]:
             _rigid(o, rig, f"ear.{side}")
         _transfer_weights(k["face"][f"cheek.{side}"], body, rig)
+        _rigid(k["hands"][f"hand.{side}"], rig, f"hand.{side}")
+    _rigid(k["face"]["nose"], rig, "head")
     _transfer_weights(k["face"]["mouth"], body, rig)
     for o in k["belly"]:
         _transfer_weights(o, body, rig)
@@ -1045,13 +1189,18 @@ class Poser:
             pb.keyframe_insert("scale", frame=frame, group=n)
 
 
-ANIMATED = ["root", "body", "chest", "head", "arm.L", "hand.L", "arm.R", "hand.R",
-            "foot.L", "foot.R", "ear.L", "ear.R", "tail", "brow.L", "brow.R", "tuft"]
+ANIMATED = ["root", "body", "chest", "head", "arm.L", "forearm.L", "hand.L", "arm.R", "forearm.R", "hand.R",
+            "leg.L", "shin.L", "foot.L", "leg.R", "shin.R", "foot.R", "ear.L", "ear.R", "tail",
+            "brow.L", "brow.R", "tuft"]
 
 
-def _arms(p: Poser, raise_deg: float, sway: float = 0.0) -> None:
+def _arms(p: Poser, raise_deg: float, sway: float = 0.0, elbow: float = 0.0) -> None:
+    """Both arms out to the sides (positive raises); `elbow` bends the
+    forearms on up from there, as a person lifts their hands."""
     for side, s in (("L", 1), ("R", -1)):
         p.rot(f"arm.{side}", (0, 1, 0), -s * (raise_deg + sway * s))
+        if elbow:
+            p.rot(f"forearm.{side}", (0, 1, 0), -s * elbow)
 
 
 def _action(rig, name: str, seconds: float, pose_fn, loop: bool = False) -> bpy.types.Action:
@@ -1149,18 +1298,20 @@ def _wave_tracks(seconds: float) -> dict:
         "body_roll": [(0, 0), (0.12, 0), (0.40, -1.8), (1.18, -1.8), (1.42, 0.3), (1.5, 0)],
         "chest_roll": [(0, 0), (0.30, -1.5), (1.18, -1.5), (1.42, 0), (1.5, 0)],
         "chest_pitch": [(0, 0), (0.12, 2.5), (0.32, -3.0), (1.18, -2.0), (1.40, 0.6), (1.5, 0)],
-        # Head tilts away from the raised arm (room for the hand) and lifts.
-        "head_roll": [(0, 0), (0.12, -0.8), (0.42, 5.0), (0.56, 4.0), (1.16, 4.4), (1.40, -0.6), (1.5, 0)],
+        # Head tilts a little towards the waving hand and lifts.
+        "head_roll": [(0, 0), (0.12, -0.8), (0.42, 4.0), (0.56, 3.2), (1.16, 3.5), (1.40, -0.6), (1.5, 0)],
         "head_pitch": [(0, 0), (0.12, 3.0), (0.34, -5.5), (0.52, -3.5), (1.16, -3.5), (1.40, 0.8), (1.5, 0)],
-        # Arm: dips in anticipation, rises past 120 degrees, settles back.
-        # Out to the side at shoulder height, clear of the face (his head is
-        # most of his height, so a hand above it would cover an eye).
-        "arm_raise": [(0, 0), (0.12, -7), (0.24, 40), (0.36, 76), (0.47, 66), (0.56, 69), (1.14, 69),
-                      (1.28, 40), (1.40, -4), (1.5, 0)],
-        # Slightly back, in the side plane: the face bulges forward.
-        "arm_forward": [(0, 0), (0.12, 0), (0.36, -4), (1.14, -4), (1.40, 0), (1.5, 0)],
-        # The hand turns up from the wrist so the palm faces the viewer.
-        "hand_up": [(0, 0), (0.24, 0), (0.42, 34), (1.14, 34), (1.32, 0), (1.5, 0)],
+        # Upper arm: dips in anticipation, swings out to shoulder height with
+        # a slight overshoot, settles back.
+        "arm_raise": [(0, 0), (0.12, -5), (0.26, 40), (0.38, 80), (0.48, 71), (0.56, 74), (1.14, 74),
+                      (1.28, 38), (1.40, -3), (1.5, 0)],
+        # Elbow: the forearm comes up to stand beside the head.
+        "elbow": [(0, 0), (0.12, 2), (0.26, 38), (0.40, 92), (0.50, 82), (1.14, 82), (1.28, 40),
+                  (1.40, 0), (1.5, 0)],
+        # The whole arm comes a little forward of the shoulder line.
+        "arm_forward": [(0, 0), (0.12, 0), (0.36, 14), (1.14, 14), (1.40, 0), (1.5, 0)],
+        # The palm turns to face the viewer (a twist at the wrist).
+        "palm": [(0, 0), (0.22, 0), (0.42, -82), (1.14, -82), (1.32, 0), (1.5, 0)],
         "arm_l": [(0, 0), (0.12, -4), (0.36, 11), (1.16, 9), (1.40, -1.5), (1.5, 0)],
         "brow": [(0, 0), (0.14, 0), (0.34, 0.03), (1.10, 0.025), (1.36, 0), (1.5, 0)],
         # Ears prick up and in a little (out would lift them off the head).
@@ -1176,11 +1327,11 @@ def _wave_tracks(seconds: float) -> dict:
 
     # Wrist leads (sweeps outward first, biased away from the head); the
     # forearm follows a beat-fraction behind with less swing.
-    tr["wrist"] = [tr["hand_up"][f] - 20 * env[f] * beat(t) for f, t in enumerate(times)]
+    tr["wrist"] = [-18 * env[f] * beat(t) for f, t in enumerate(times)]
     lag_env = [smooth_window(t, WAVE_START + FOREARM_LAG, WAVE_START + FOREARM_LAG + 0.10,
                              WAVE_START + WAVE_PERIOD * WAVE_BEATS - 0.12 + FOREARM_LAG,
                              WAVE_START + WAVE_PERIOD * WAVE_BEATS + FOREARM_LAG) for t in times]
-    tr["forearm"] = [lag_env[f] * (-7 * beat(t - FOREARM_LAG)) for f, t in enumerate(times)]
+    tr["forearm"] = [lag_env[f] * (-13 * beat(t - FOREARM_LAG)) for f, t in enumerate(times)]
     # The head bobs gently with the beats, a little behind the hand.
     tr["head_roll"] = [v + 0.9 * env[f] * beat(times[f] - 0.09) for f, v in enumerate(tr["head_roll"])]
     tr["body_roll"] = [v - 0.8 * env[f] * beat(times[f] - 0.12) for f, v in enumerate(tr["body_roll"])]
@@ -1209,25 +1360,31 @@ def _wave_quiet_tracks(seconds: float) -> dict:
     frames = int(round(seconds * FPS)) + 1
     times = [f / FPS for f in range(frames)]
     keys = {
-        "arm_raise": [(0, 0), (0.40, 68), (0.98, 68), (1.3, 0)],
-        "arm_forward": [(0, 0), (0.40, -4), (0.98, -4), (1.3, 0)],
-        "hand_up": [(0, 0), (0.40, 30), (0.98, 30), (1.3, 0)],
+        "arm_raise": [(0, 0), (0.40, 70), (0.98, 70), (1.3, 0)],
+        "elbow": [(0, 0), (0.40, 78), (0.98, 78), (1.3, 0)],
+        "arm_forward": [(0, 0), (0.40, 12), (0.98, 12), (1.3, 0)],
+        "palm": [(0, 0), (0.40, -75), (0.98, -75), (1.3, 0)],
     }
     tr = {k: [pchip(v, t) for t in times] for k, v in keys.items()}
     env = [smooth_window(t, 0.36, 0.46, 0.86, 0.96) for t in times]
-    tr["wrist"] = [tr["hand_up"][f] - 12 * env[f] * math.sin(2 * math.pi * (t - 0.36) / 0.30)
-                   for f, t in enumerate(times)]
+    tr["wrist"] = [-12 * env[f] * math.sin(2 * math.pi * (t - 0.36) / 0.30) for f, t in enumerate(times)]
     return tr
 
 
 def build_animations(rig) -> list[str]:
-    # kato.idle: breathes 2%, arms sway, head and ears drift, tail wags.
+    # kato.idle: breathes, shifts his weight from hip to hip (the chest and
+    # head counter it, as people stand), arms sway, ears drift, tail wags.
     def idle(p: Poser, t: float, f: int) -> None:
         w = 2 * math.pi * t / 3.0
-        p.squash("body", 1.0 + 0.02 * math.sin(w))
-        p.rot("head", (0, 1, 0), 2.5 * math.sin(w + 0.9))
+        p.squash("body", 1.0 + 0.015 * math.sin(w * 2))
+        shift = math.sin(w)
+        p.rot("body", (0, 1, 0), 1.6 * shift)
+        p.rot("chest", (0, 1, 0), -2.2 * shift)
+        p.rot("head", (0, 1, 0), 2.0 * math.sin(w + 0.9) + 0.6 * shift)
         p.rot("head", (1, 0, 0), 1.5 * math.sin(w * 2 + 0.3))
-        _arms(p, 2.0 * math.sin(w + 0.4), 0.0)
+        _arms(p, 1.5 * math.sin(w + 0.4), 0.0)
+        for side, s in (("L", 1), ("R", -1)):
+            p.rot(f"forearm.{side}", (1, 0, 0), -3.0 - 2.0 * math.sin(w + 0.4 + s))
         for side, s in (("L", 1), ("R", -1)):
             p.rot(f"ear.{side}", (0, 1, 0), -s * 4.0 * math.sin(w + 1.6))
         p.rot("tail", (0, 0, 1), 14.0 * math.sin(w * 2))
@@ -1248,7 +1405,7 @@ def build_animations(rig) -> list[str]:
             stretch = 1.0 + 0.13 * math.sin(min(1.0, u * 2.2) * math.pi) - 0.04 * max(0.0, u - 0.7) / 0.3
             p.squash("body", stretch)
             up = math.sin(min(1.0, u * 1.6) * math.pi / 2)
-            _arms(p, 75 * up * (1 - 0.35 * max(0.0, u - 0.6) / 0.4))
+            _arms(p, 75 * up * (1 - 0.35 * max(0.0, u - 0.6) / 0.4), elbow=55 * up * (1 - max(0.0, u - 0.6) / 0.4))
             for side, s in (("L", 1), ("R", -1)):
                 p.rot(f"ear.{side}", (0, 1, 0), s * 14 * math.sin(u * math.pi))
             p.rot("head", (1, 0, 0), -6 * math.sin(u * math.pi))
@@ -1258,7 +1415,8 @@ def build_animations(rig) -> list[str]:
             i = min(len(land_curve) - 1, int(round((t - 0.69) * FPS)))
             x = land_curve[i]
             p.squash("body", 1.0 + x * 0.8)
-            _arms(p, 49 * max(0.0, 1 - (t - 0.69) / 0.3) + 10 * x)
+            fall = max(0.0, 1 - (t - 0.69) / 0.3)
+            _arms(p, 49 * fall + 10 * x, elbow=22 * fall)
 
     # kato.land: the landing squash alone (dropped on stage, or a hat lands).
     def land(p: Poser, t: float, f: int) -> None:
@@ -1282,11 +1440,13 @@ def build_animations(rig) -> list[str]:
         p.rot("chest", (1, 0, 0), c["chest_pitch"])
         p.rot("head", (0, 1, 0), c["head_roll"])
         p.rot("head", (1, 0, 0), c["head_pitch"])
-        p.rot("arm.R", (0, 1, 0), c["arm_raise"] + c["forearm"])
+        p.rot("arm.R", (0, 1, 0), c["arm_raise"])
         p.rot("arm.R", (1, 0, 0), c["arm_forward"])
+        p.rot("forearm.R", (0, 1, 0), c["elbow"] + c["forearm"])
+        p.rot("hand.R", (0, 0, 1), c["palm"])       # twist first (in the rest frame)
         p.rot("hand.R", (0, 1, 0), c["wrist"])
         p.rot("arm.L", (0, 1, 0), -c["arm_l"])
-        p.rot("hand.L", (0, 1, 0), -0.4 * c["arm_l"])
+        p.rot("forearm.L", (1, 0, 0), -0.6 * c["arm_l"])
         for side, s in (("L", 1), ("R", -1)):
             p.rot(f"ear.{side}", (0, 1, 0), c["ear_lag"] + s * c["ear_perk"])
             p.move(f"brow.{side}", (0, 0, c["brow"]))
@@ -1301,6 +1461,8 @@ def build_animations(rig) -> list[str]:
     def wave_quiet(p: Poser, t: float, f: int) -> None:
         p.rot("arm.R", (0, 1, 0), quiet["arm_raise"][f])
         p.rot("arm.R", (1, 0, 0), quiet["arm_forward"][f])
+        p.rot("forearm.R", (0, 1, 0), quiet["elbow"][f])
+        p.rot("hand.R", (0, 0, 1), quiet["palm"][f])
         p.rot("hand.R", (0, 1, 0), quiet["wrist"][f])
 
     names = []
@@ -1391,7 +1553,7 @@ def export_glb(path: Path, objects, animations: bool) -> None:
 
 
 def kato_objects(k: dict) -> list:
-    objs = [k["body"]] + list(k["face"].values()) + list(k["belly"])
+    objs = [k["body"]] + list(k["face"].values()) + list(k["belly"]) + list(k["hands"].values())
     for key, v in k["extra"].items():
         objs.extend(v if isinstance(v, list) else [v])
     return objs
@@ -1586,10 +1748,12 @@ def build_kato() -> dict:
     face, eye_pos = build_face(body, mats)
     belly = build_belly(body, mats)
     extra = build_ears_tuft_tail(body, mats)
+    hands = build_hands(mats)
     for o in face.values():
         if o.name.startswith("Kato_Lid"):
             assign(o, mats["soft"])
-    return {"body": body, "face": face, "eye_pos": eye_pos, "belly": belly, "extra": extra, "mats": mats}
+    return {"body": body, "face": face, "eye_pos": eye_pos, "belly": belly, "extra": extra, "hands": hands,
+            "mats": mats}
 
 
 def main(argv: list[str]) -> int:

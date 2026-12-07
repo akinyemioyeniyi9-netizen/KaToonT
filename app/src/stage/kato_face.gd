@@ -97,8 +97,18 @@ func _target_angles() -> Vector2:
 	var head := _bone(&"head")
 	if head < 0:
 		return Vector2.ZERO
-	var head_global: Transform3D = sk.global_transform * sk.get_bone_global_pose(head)
-	var eye_origin := head_global.origin + Vector3(0, 0.05, 0.37) * sk.global_transform.basis.get_scale()
+	# Look from between the eyes (the eye bones' heads), so the gaze stays
+	# right whatever the shape of Kato's head.
+	var eye_origin := Vector3.ZERO
+	var eyes := 0
+	for side in ["L", "R"]:
+		var eye := _bone(StringName("eye." + side))
+		if eye >= 0:
+			eye_origin += (sk.global_transform * sk.get_bone_global_pose(eye)).origin
+			eyes += 1
+	if eyes == 0:
+		return Vector2.ZERO
+	eye_origin /= float(eyes)
 	var local := sk.global_transform.basis.inverse() * (look_target - eye_origin)
 	if local.z <= 0.05:
 		return Vector2.ZERO

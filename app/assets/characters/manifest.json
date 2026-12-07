@@ -15,7 +15,7 @@
       "ears": 600,
       "eyewear": 310,
       "neck": 360,
-      "feet": 270,
+      "feet": 400,
       "tail": 240
     }
   },
@@ -23,8 +23,8 @@
     "id": "kato",
     "name": "Kato",
     "file": "res://assets/characters/kato/kato.glb",
-    "triangles": 8154,
-    "bones": 21,
+    "triangles": 7372,
+    "bones": 27,
     "animations": [
       "idle",
       "react",
@@ -110,7 +110,7 @@
           "recolour": "body",
           "file": "res://assets/characters/parts/ears_bunny.glb",
           "thumbnail": "res://assets/characters/thumbs/ears_bunny.png",
-          "triangles": 566
+          "triangles": 576
         },
         {
           "id": "ears_cat",
@@ -119,7 +119,7 @@
           "recolour": "body",
           "file": "res://assets/characters/parts/ears_cat.glb",
           "thumbnail": "res://assets/characters/thumbs/ears_cat.png",
-          "triangles": 456
+          "triangles": 468
         },
         {
           "id": "ears_mouse",
@@ -128,7 +128,7 @@
           "recolour": "body",
           "file": "res://assets/characters/parts/ears_mouse.glb",
           "thumbnail": "res://assets/characters/thumbs/ears_mouse.png",
-          "triangles": 580
+          "triangles": 552
         },
         {
           "id": "ears_puppy",
@@ -137,7 +137,7 @@
           "recolour": "body",
           "file": "res://assets/characters/parts/ears_puppy.glb",
           "thumbnail": "res://assets/characters/thumbs/ears_puppy.png",
-          "triangles": 308
+          "triangles": 288
         }
       ],
       "replaces": [
@@ -161,7 +161,7 @@
           "recolour": "part",
           "file": "res://assets/characters/parts/glasses_round.glb",
           "thumbnail": "res://assets/characters/thumbs/glasses_round.png",
-          "triangles": 272
+          "triangles": 280
         },
         {
           "id": "glasses_star",
@@ -195,7 +195,7 @@
           "recolour": "part",
           "file": "res://assets/characters/parts/scarf_knit.glb",
           "thumbnail": "res://assets/characters/thumbs/scarf_knit.png",
-          "triangles": 344
+          "triangles": 336
         },
         {
           "id": "bowtie",
@@ -229,7 +229,7 @@
           "recolour": "part",
           "file": "res://assets/characters/parts/shoes_trainers.glb",
           "thumbnail": "res://assets/characters/thumbs/shoes_trainers.png",
-          "triangles": 256
+          "triangles": 384
         },
         {
           "id": "shoes_wellies",
@@ -238,7 +238,7 @@
           "recolour": "part",
           "file": "res://assets/characters/parts/shoes_wellies.glb",
           "thumbnail": "res://assets/characters/thumbs/shoes_wellies.png",
-          "triangles": 260
+          "triangles": 298
         }
       ]
     },
@@ -271,7 +271,7 @@
           "recolour": "body",
           "file": "res://assets/characters/parts/tail_cat.glb",
           "thumbnail": "res://assets/characters/thumbs/tail_cat.png",
-          "triangles": 196
+          "triangles": 216
         },
         {
           "id": "tail_dragon",

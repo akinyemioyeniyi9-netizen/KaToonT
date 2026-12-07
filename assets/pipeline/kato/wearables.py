@@ -46,18 +46,18 @@ SLOT_TRIANGLES = {
     "ears": 600,
     "eyewear": 310,
     "neck": 360,
-    "feet": 270,
+    "feet": 400,
     "tail": 240,
 }
 
 
 # Thumbnail framing per slot (on Kato): degrees round and the smallest radius.
 THUMB_VIEW = {
-    "ears": {"yaw": 0.0, "min_radius": 0.70, "height": 0.9},
-    "eyewear": {"yaw": 0.0, "min_radius": 0.45},
-    "neck": {"yaw": 0.0, "min_radius": 0.55},
-    "feet": {"yaw": 20.0, "min_radius": 0.30, "height": 1.1},
-    "tail": {"yaw": 95.0, "min_radius": 0.62, "height": 0.4},
+    "ears": {"yaw": 0.0, "min_radius": 0.42, "height": 0.9},
+    "eyewear": {"yaw": 0.0, "min_radius": 0.24},
+    "neck": {"yaw": 0.0, "min_radius": 0.30},
+    "feet": {"yaw": 20.0, "min_radius": 0.24, "height": 1.1},
+    "tail": {"yaw": 95.0, "min_radius": 0.42, "height": 0.4},
 }
 
 
@@ -246,12 +246,12 @@ def body_weights(obj, body, rig, exclude=("arm.", "hand.")) -> None:
 def foot_weights(obj, rig, side: str) -> None:
     """Shoes ride the foot bone, with a little body for the landing squash."""
     foot = obj.vertex_groups.new(name=f"foot.{side}")
-    body = obj.vertex_groups.new(name="body")
+    shin = obj.vertex_groups.new(name=f"shin.{side}")
     for v in obj.data.vertices:
-        w = max(0.0, min(1.0, (v.co.z - 0.16) / 0.20))  # top of a tall boot leans on the body
-        foot.add([v.index], 1.0 - 0.6 * w, "REPLACE")
+        w = max(0.0, min(1.0, (v.co.z - 0.13) / 0.12))  # the leg of a tall boot rides the shin
+        foot.add([v.index], 1.0 - 0.9 * w, "REPLACE")
         if w > 0:
-            body.add([v.index], 0.6 * w, "REPLACE")
+            shin.add([v.index], 0.9 * w, "REPLACE")
     K._armature_modifier(obj, rig)
 
 
@@ -261,9 +261,13 @@ def foot_weights(obj, rig, side: str) -> None:
 
 def ear_anchor(body, s: int):
     """Same anchor as Kato's own ears (build_ears_tuft_tail)."""
-    loc, n = K.surface_hit(body, Vector((1.5 * s, 0.05, 1.86)), Vector((-s, 0, -0.35)))
-    out_dir = (n + Vector((0, 0, 0.9))).normalized()
-    return loc, out_dir
+    return K.ear_anchor(body, s)
+
+
+def _scaled(bm: bmesh.types.BMesh, k: float) -> bmesh.types.BMesh:
+    for v in bm.verts:
+        v.co *= k
+    return bm
 
 
 def _ear_shape(radii, segs, rings, length_up: float, taper: float = 0.0, bend: float = 0.0,
@@ -311,7 +315,7 @@ def build_ears(kind: str, body, rig, mats) -> list:
             depth, lift, inner_fwd = 0.04, 0.0, 0.04
             inner_lift = 0.03
         elif kind == "mouse":
-            outer = _ear_shape((0.23, 0.05, 0.21), 14, 8, 0.42, cup=0.03)
+            outer = _ear_shape((0.23, 0.05, 0.21), 12, 8, 0.42, cup=0.03)
             inner = _ear_shape((0.16, 0.018, 0.145), 12, 6, 0.29)
             up = (out_dir + Vector((0.55 * s, 0, 0.1))).normalized()
             depth, lift, inner_fwd = 0.06, 0.0, 0.03
@@ -328,6 +332,10 @@ def build_ears(kind: str, body, rig, mats) -> list:
             inner_lift = 0.0
         else:
             raise ValueError(kind)
+        k = K.HEAD_SCALE  # ears were drawn for the old head-sized body
+        outer = _scaled(outer, k)
+        inner = _scaled(inner, k) if inner is not None else None
+        depth, lift, inner_fwd, inner_lift = depth * k, lift * k, inner_fwd * k, inner_lift * k
         side_vec = front.cross(up).normalized()
         f = up.cross(side_vec).normalized()
         if f.dot(FWD) < 0:
@@ -337,7 +345,7 @@ def build_ears(kind: str, body, rig, mats) -> list:
         root = loc - up * depth + UP * lift
         if kind == "puppy":
             # Hang from just above the anchor, tucked against the head.
-            root = loc + Vector((0.03 * s, 0.0, 0.10))
+            root = loc + Vector((0.03 * s, 0.0, 0.10)) * k
         o = place(_bm_to_obj(f"ear_{kind}.{side}", outer, mats["plush"]), rot, root)
         parts = [o]
         if inner is not None:
@@ -356,8 +364,11 @@ def build_ears(kind: str, body, rig, mats) -> list:
 # --------------------------------------------------------------------------- #
 
 def tail_anchor(body):
-    loc, n = K.surface_hit(body, Vector((0, 3.0, 0.42)), Vector((0, -1, 0)))
-    return loc, n
+    return K.tail_anchor(body)
+
+
+# The tails were drawn for the old round body; on the hips they are smaller.
+TAIL_SCALE = 0.62
 
 
 def _curve(p0: Vector, p1: Vector, p2: Vector, p3: Vector, n: int) -> list[Vector]:
@@ -374,7 +385,7 @@ def _curve(p0: Vector, p1: Vector, p2: Vector, p3: Vector, n: int) -> list[Vecto
 
 def build_tail(kind: str, body, rig, mats) -> list:
     loc, n = tail_anchor(body)
-    root = loc - n * 0.06
+    root = loc - n * 0.06 * TAIL_SCALE
     objs = []
     if kind == "fox":
         # Big bushy brush that sweeps up and out, cream tip.
@@ -399,20 +410,22 @@ def build_tail(kind: str, body, rig, mats) -> list:
                       mat=mats["plush"])]
     elif kind == "dragon":
         # A chunky dragon tail resting on the floor, with candy spikes.
-        floor_z = 0.06
-        pts = _curve(root + UP * 0.02, root + n * 0.35 - UP * 0.25, root + n * 0.55 + Vector((0.18, 0, floor_z - root.z)),
-                     root + n * 0.62 + Vector((0.45, 0, floor_z + 0.01 - root.z)), 10)
-        radii = [0.15 - 0.115 * (i / 9) ** 0.9 for i in range(10)]
+        floor_z = 0.04
+        ts = TAIL_SCALE
+        pts = _curve(root + UP * 0.02, root + n * 0.35 * ts - UP * 0.30,
+                     root + n * 0.62 * ts + Vector((0.18 * ts, 0, floor_z - root.z)),
+                     root + n * 0.72 * ts + Vector((0.45 * ts, 0, floor_z + 0.01 - root.z)), 10)
+        radii = [(0.15 - 0.115 * (i / 9) ** 0.9) * ts for i in range(10)]
         objs = [sweep("tail_dragon", pts, radii, 9, cap_end=True, tip=1.4, up_hint=UP, mat=mats["plush"])]
         frames = frames_along(pts, UP)
         spikes = []
         for j, i in enumerate((2, 4, 6, 8)):
             t, nn, b = frames[i]
             up_dir = (UP - t * UP.dot(t)).normalized()
-            h = 0.17 - 0.025 * j
+            h = (0.17 - 0.025 * j) * ts
             base = pts[i] + up_dir * radii[i] * 0.80
             cone = bmesh.new()
-            bmesh.ops.create_cone(cone, cap_ends=False, segments=6, radius1=0.075 - 0.01 * j, radius2=0.0,
+            bmesh.ops.create_cone(cone, cap_ends=False, segments=6, radius1=(0.075 - 0.01 * j) * ts, radius2=0.0,
                                   depth=h)
             for v in cone.verts:
                 v.co.z += h / 2
@@ -424,6 +437,9 @@ def build_tail(kind: str, body, rig, mats) -> list:
     else:
         raise ValueError(kind)
     tail = join(objs, f"tail_{kind}")
+    if kind != "dragon":  # drawn full size; shrink about the root
+        for v in tail.data.vertices:
+            v.co = root + (v.co - root) * TAIL_SCALE
     cull_inside(tail, body)
     rigid(tail, rig, "tail")
     return [tail]
@@ -460,6 +476,8 @@ def build_eyewear(kind: str, k: dict, rig, mats) -> list:
     body = k["body"]
     objs = []
     rim_pts = {}
+    # Drawn for the old 0.215 m eyes: frames are sized to Kato's eyes now.
+    g = K.ANATOMY["eye_radius"] * 1.5 / 0.235
     for side, s in (("L", 1), ("R", -1)):
         centre, direction = k["eye_pos"][side]
         d = direction.normalized()
@@ -469,7 +487,7 @@ def build_eyewear(kind: str, k: dict, rig, mats) -> list:
         ya = d.cross(xa).normalized()   # up the face
         if ya.z < 0:
             ya = -ya
-        plane = centre + d * 0.135
+        plane = centre + d * 0.135 * g
         if kind == "round":
             outline = _outline_circle(0.235, 14)
             tube, flat = 0.022, 0.55
@@ -481,7 +499,8 @@ def build_eyewear(kind: str, k: dict, rig, mats) -> list:
             tube, flat = 0.021, 0.6
         else:
             raise ValueError(kind)
-        pts3 = [plane + xa * (x * s) + ya * y for (x, y) in outline]
+        tube *= 0.75  # a touch chunkier than strict scale: they read as toy frames
+        pts3 = [plane + xa * (x * s * g) + ya * (y * g) for (x, y) in outline]
         if s < 0:
             pts3.reverse()
         rim = sweep(f"glasses_{kind}_rim.{side}", pts3, tube, 4, closed=True, up_hint=d, flatten=flat,
@@ -494,7 +513,7 @@ def build_eyewear(kind: str, k: dict, rig, mats) -> list:
             # the eye centre, meeting the rim plane at the edge.
             def dome(p):
                 rho = (p - plane).length
-                return p + d * max(0.0, math.sqrt(max(0.0, 0.275 ** 2 - rho ** 2)) - 0.135)
+                return p + d * max(0.0, math.sqrt(max(0.0, (0.275 * g) ** 2 - rho ** 2)) - 0.135 * g)
             bm = bmesh.new()
             c = bm.verts.new(dome(plane))
             ring = [bm.verts.new(dome(p) - d * 0.002) for p in pts3]
@@ -512,9 +531,9 @@ def build_eyewear(kind: str, k: dict, rig, mats) -> list:
     # Bridge: an arch between the inner edges of the two rims.
     inner_l = min(rim_pts["L"][0], key=lambda p: p.x)
     inner_r = max(rim_pts["R"][0], key=lambda p: p.x)
-    mid = (inner_l + inner_r) / 2 + Vector((0, -0.03, 0.05))
+    mid = (inner_l + inner_r) / 2 + Vector((0, -0.03, 0.05)) * g
     bridge = sweep(f"glasses_{kind}_bridge", _curve(inner_l, inner_l.lerp(mid, 0.6), inner_r.lerp(mid, 0.6), inner_r, 4),
-                   0.016, 4, cap_end=False, up_hint=Vector((0, -1, 0)), flatten=0.7, mat=mats["candy"])
+                   0.011, 4, cap_end=False, up_hint=Vector((0, -1, 0)), flatten=0.7, mat=mats["candy"])
     objs.append(bridge)
     # Temples: from the outer edge of each rim back along the head, sinking
     # into it, so the glasses read as worn (not floating) from the side.
@@ -525,11 +544,11 @@ def build_eyewear(kind: str, k: dict, rig, mats) -> list:
         back = []
         for i in range(3):
             u = i / 2
-            target = Vector((outer.x + 0.10 * s * u, outer.y + 0.42 * u, outer.z + 0.03 * u))
+            target = Vector((outer.x + 0.06 * s * u, outer.y + 0.24 * u, outer.z + 0.02 * u))
             ok, loc, normal, _ = body.closest_point_on_mesh(target)
-            p = loc + normal * (0.028 * (1 - u) - 0.02 * u) if ok else target
+            p = loc + normal * (0.016 * (1 - u) - 0.01 * u) if ok else target
             back.append(hinge if i == 0 else p)
-        objs.append(sweep(f"glasses_{kind}_temple.{side}", back, 0.015, 4, cap_end=False, up_hint=UP, flatten=0.8,
+        objs.append(sweep(f"glasses_{kind}_temple.{side}", back, 0.010, 4, cap_end=False, up_hint=UP, flatten=0.8,
                           mat=mats["candy"]))
     g = join(objs, f"glasses_{kind}")
     cull_inside(g, body)
@@ -540,6 +559,10 @@ def build_eyewear(kind: str, k: dict, rig, mats) -> list:
 # --------------------------------------------------------------------------- #
 # Neck: scarf, bow tie, star medal (weights copied from the body)
 # --------------------------------------------------------------------------- #
+
+# Where a collar sits round the base of Kato's neck: front, side, back (m).
+NECK_LINE = (1.335, 1.36, 1.38)
+
 
 def collar_ring(body, n: int, z_front: float, z_side: float, z_back: float, lift: float):
     """Points around Kato's neck line, `lift` off the plush, and normals."""
@@ -559,29 +582,30 @@ def collar_ring(body, n: int, z_front: float, z_side: float, z_back: float, lift
 def build_scarf(body, rig, mats) -> list:
     """A chunky knitted scarf: a rolled collar, a knot at the front left and
     two fringed tails that hang over the chest."""
-    pts, nrm = collar_ring(body, 18, 0.99, 1.08, 1.05, 0.05)
+    z = NECK_LINE
+    pts, nrm = collar_ring(body, 18, z[0], z[1], z[2], 0.03)
     # A deep, soft band (taller than it is thick) with a gentle chunky ripple.
     # Ribbed knit: alternating fat and thin rings read as chunky ribs.
-    roll = sweep("scarf_roll", pts, [0.088 if i % 2 == 0 else 0.074 for i in range(len(pts))], 6,
+    roll = sweep("scarf_roll", pts, [0.056 if i % 2 == 0 else 0.047 for i in range(len(pts))], 6,
                  closed=True, up_hint=UP, flatten=0.6, mat=mats["knit"])
     # Knot sits a little left of centre on the front of the roll.
     ki = 16
     kp, kn = pts[ki], nrm[ki]
-    knot = place(_bm_to_obj("scarf_knot", ellipsoid_bm((0.095, 0.065, 0.085), 8, 4), mats["knit"]),
-                 basis_rotation(None, -kn, UP) @ Quaternion((0, 1, 0), math.radians(-12)), kp + kn * 0.06)
+    knot = place(_bm_to_obj("scarf_knot", ellipsoid_bm((0.06, 0.042, 0.055), 8, 4), mats["knit"]),
+                 basis_rotation(None, -kn, UP) @ Quaternion((0, 1, 0), math.radians(-12)), kp + kn * 0.038)
     objs = [roll, knot]
     # Two tails fall from the knot, following the chest with a little swing.
-    for j, (dx, length) in enumerate(((-0.03, 0.40), (0.07, 0.31))):
-        start = kp + kn * 0.06 + Vector((dx, 0, -0.04))
+    for j, (dx, length) in enumerate(((-0.02, 0.30), (0.045, 0.23))):
+        start = kp + kn * 0.038 + Vector((dx, 0, -0.03))
         trail = []
         for i in range(4):
             u = i / 3
-            target = start + Vector((dx * 0.6 * u + 0.03 * math.sin(u * 2.4 + j), 0, -length * u))
+            target = start + Vector((dx * 0.6 * u + 0.02 * math.sin(u * 2.4 + j), 0, -length * u))
             ok, loc, normal, _ = body.closest_point_on_mesh(target)
-            trail.append(loc + normal * (0.05 + 0.015 * u) if ok else target)
+            trail.append(loc + normal * (0.032 + 0.01 * u) if ok else target)
         # The last band of each tail is knitted in the accent colour.
-        trail.append(trail[-1] + (trail[-1] - trail[-2]).normalized() * 0.05)
-        tail = sweep(f"scarf_tail{j}", trail, [0.068 - 0.003 * i for i in range(5)], 5, cap_end=False,
+        trail.append(trail[-1] + (trail[-1] - trail[-2]).normalized() * 0.035)
+        tail = sweep(f"scarf_tail{j}", trail, [0.045 - 0.002 * i for i in range(5)], 5, cap_end=False,
                      up_hint=Vector((1, 0, 0)), flatten=0.34, mat=mats["knit"])
         tail.data.materials.append(mats["accent"])
         for poly in tail.data.polygons:
@@ -601,7 +625,8 @@ def _front_point(body, x: float, z: float, lift: float):
 
 def build_bowtie(body, rig, mats) -> list:
     """A glossy bow tie under the smile: two pinched lobes and a knot."""
-    centre, n = _front_point(body, 0.0, 1.0, 0.035)
+    centre, n = _front_point(body, 0.0, NECK_LINE[0] - 0.015, 0.022)
+    k = 0.55  # drawn for the old round body
     right = UP.cross(n).normalized() * -1
     up = n.cross(right).normalized() * -1
     if up.z < 0:
@@ -616,10 +641,11 @@ def build_bowtie(body, rig, mats) -> list:
             v.co.z *= k
             v.co.y *= 0.6 + 0.4 * k
             v.co.x += 0.135 * s
+            v.co *= k
         lobe = place(_bm_to_obj(f"bowtie_lobe{s}", bm, mats["candy"]), basis_rotation(right, -n, up), centre)
         objs.append(lobe)
-    knot = place(_bm_to_obj("bowtie_knot", ellipsoid_bm((0.045, 0.045, 0.05), 8, 5), mats["accent"]),
-                 basis_rotation(right, -n, up), centre + n * 0.02)
+    knot = place(_bm_to_obj("bowtie_knot", ellipsoid_bm((0.045 * k, 0.045 * k, 0.05 * k), 8, 5), mats["accent"]),
+                 basis_rotation(right, -n, up), centre + n * 0.02 * k)
     objs.append(knot)
     bow = join(objs, "bowtie")
     cull_inside(bow, body)
@@ -629,34 +655,36 @@ def build_bowtie(body, rig, mats) -> list:
 
 def build_medal(body, rig, mats) -> list:
     """A winner's medal: a satin ribbon around the neck and a gold star."""
-    pts, nrm = collar_ring(body, 18, 1.0, 1.10, 1.07, 0.012)
+    z = NECK_LINE
+    pts, nrm = collar_ring(body, 18, z[0] + 0.01, z[1] + 0.01, z[2] + 0.01, 0.008)
     # Open the ribbon at the front into a V that meets at the medal.
-    medal_c, mn = _front_point(body, 0.0, 0.80, 0.03)
+    medal_c, mn = _front_point(body, 0.0, 1.14, 0.02)
+    k = 0.6  # drawn for the old round body
     ring = [p for i, p in enumerate(pts) if i not in (0, 1, 17)]
-    left = _curve(pts[2], pts[2] + Vector((0, -0.02, -0.06)), medal_c + Vector((0.06, 0, 0.12)),
-                  medal_c + Vector((0.025, 0.0, 0.05)), 4)
-    right = _curve(medal_c + Vector((-0.025, 0.0, 0.05)), medal_c + Vector((-0.06, 0, 0.12)),
-                   pts[16] + Vector((0, -0.02, -0.06)), pts[16], 4)
+    left = _curve(pts[2], pts[2] + Vector((0, -0.02, -0.06)) * k, medal_c + Vector((0.06, 0, 0.12)) * k,
+                  medal_c + Vector((0.025, 0.0, 0.05)) * k, 4)
+    right = _curve(medal_c + Vector((-0.025, 0.0, 0.05)) * k, medal_c + Vector((-0.06, 0, 0.12)) * k,
+                   pts[16] + Vector((0, -0.02, -0.06)) * k, pts[16], 4)
     path = right[:-1] + list(reversed(ring[:]))[::-1][0:0]  # placeholder, replaced below
     # Ribbon runs: medal -> up the right side -> round the back -> down the left -> medal.
     loop = right + [pts[i] for i in range(15, 2, -1)] + left
     fixed = []
     for p in loop:
         ok, loc, normal, _ = body.closest_point_on_mesh(p)
-        fixed.append(loc + normal * 0.016 if ok else p)
-    ribbon = sweep("medal_ribbon", fixed, 0.01, 4, cap_end=False, up_hint=Vector((0, -1, 0)), flatten=5.0,
+        fixed.append(loc + normal * 0.010 if ok else p)
+    ribbon = sweep("medal_ribbon", fixed, 0.0065, 4, cap_end=False, up_hint=Vector((0, -1, 0)), flatten=5.0,
                    mat=mats["candy"])
     del path
     # Star medal with a bevelled rim, slightly domed.
-    outline = _outline_star(0.17, 0.082)
+    outline = _outline_star(0.17 * k, 0.082 * k)
     right_v = UP.cross(mn).normalized() * -1
     up_v = mn.cross(right_v).normalized() * -1
     if up_v.z < 0:
         up_v = -up_v
     bm = bmesh.new()
-    front_c = bm.verts.new(medal_c + mn * 0.045)
+    front_c = bm.verts.new(medal_c + mn * 0.045 * k)
     back_c = bm.verts.new(medal_c + mn * 0.0)
-    fr = [bm.verts.new(medal_c + right_v * x + up_v * y + mn * 0.030) for x, y in outline]
+    fr = [bm.verts.new(medal_c + right_v * x + up_v * y + mn * 0.030 * k) for x, y in outline]
     bk = [bm.verts.new(medal_c + right_v * x + up_v * y + mn * 0.002) for x, y in outline]
     m = len(outline)
     for i in range(m):
@@ -668,8 +696,8 @@ def build_medal(body, rig, mats) -> list:
     # crisp star edges: flat shading on the rim faces reads as cut metal
     for p in star.data.polygons:
         p.use_smooth = len(p.vertices) == 3
-    clasp = place(_bm_to_obj("medal_clasp", ellipsoid_bm((0.04, 0.025, 0.03), 8, 5), mats["gold"]),
-                  basis_rotation(right_v, -mn, up_v), medal_c + up_v * 0.15 + mn * 0.02)
+    clasp = place(_bm_to_obj("medal_clasp", ellipsoid_bm((0.04 * k, 0.025 * k, 0.03 * k), 8, 5), mats["gold"]),
+                  basis_rotation(right_v, -mn, up_v), medal_c + up_v * 0.15 * k + mn * 0.02 * k)
     medal = join([ribbon, star, clasp], "medal_star")
     cull_inside(medal, body)
     body_weights(medal, body, rig)
@@ -680,7 +708,8 @@ def build_medal(body, rig, mats) -> list:
 # Feet: trainers and wellies (weights: foot bone, a little body)
 # --------------------------------------------------------------------------- #
 
-FOOT = {"radii": (0.19, 0.26, 0.14), "x": 0.27, "y": -0.12, "z": 0.12, "yaw": 10.0}
+FOOT = {"radii": K.ANATOMY["foot_radii"], "x": K.ANATOMY["foot_centre"].x, "y": K.ANATOMY["foot_centre"].y,
+        "z": K.ANATOMY["foot_centre"].z, "yaw": K.ANATOMY["foot_yaw"]}
 
 
 def _shoe_shell(s: int, grow: float, top_z: float, segs: int, rings: int, toe_up: float) -> bmesh.types.BMesh:
@@ -706,47 +735,47 @@ def build_shoes(kind: str, body, rig, mats) -> list:
     for side, s in (("L", 1), ("R", -1)):
         parts = []
         if kind == "trainers":
-            bm = _shoe_shell(s, 0.03, 0.14, 14, 8, 0.02)
+            bm = _shoe_shell(s, 0.022, 0.105, 12, 7, 0.015)
             shell = _bm_to_obj(f"shoe_trainer.{side}", bm, mats["candy"])
             shell.data.materials.append(mats["paper"])
             for p in shell.data.polygons:
                 c = p.center
-                if c.z < 0.075:          # chunky white sole
+                if c.z < 0.045:          # chunky white sole
                     p.material_index = 1
             parts.append(shell)
             # Two plump laces across the top of the foot.
-            for j, (dy, dz) in enumerate(((-0.26, 0.20), (-0.15, 0.245))):
+            for j, (dy, dz) in enumerate(((-0.085, 0.140), (-0.035, 0.158))):
                 yaw = Matrix.Rotation(math.radians(-FOOT["yaw"] * s), 3, "Z")
-                c = Vector((FOOT["x"] * s, FOOT["y"], 0)) + yaw @ Vector((0, dy + 0.12, 0))
+                c = Vector((FOOT["x"] * s, FOOT["y"], 0)) + yaw @ Vector((0, dy, 0))
                 c.z = dz
                 ok, loc, normal, _ = body.closest_point_on_mesh(c)
                 ax = yaw @ Vector((1, 0, 0))
-                lace = sweep(f"shoe_lace{j}.{side}", [c - ax * 0.07 + Vector((0, 0, -0.01)), c, c + ax * 0.07 + Vector((0, 0, -0.01))],
-                             0.017, 4, cap_start=True, cap_end=True, up_hint=UP, flatten=0.7, tip=0.6,
+                lace = sweep(f"shoe_lace{j}.{side}", [c - ax * 0.045 + Vector((0, 0, -0.008)), c, c + ax * 0.045 + Vector((0, 0, -0.008))],
+                             0.011, 4, cap_start=True, cap_end=True, up_hint=UP, flatten=0.7, tip=0.6,
                              mat=mats["paper"])
                 parts.append(lace)
         elif kind == "wellies":
-            bm = _shoe_shell(s, 0.032, 0.30, 14, 8, 0.0)
+            bm = _shoe_shell(s, 0.024, 0.30, 12, 7, 0.0)
             shell = _bm_to_obj(f"shoe_welly.{side}", bm, mats["candy"])
             shell.data.materials.append(mats["accent"])
             for p in shell.data.polygons:
-                if p.center.z < 0.05:      # contrasting rubber sole
+                if p.center.z < 0.035:     # contrasting rubber sole
                     p.material_index = 1
             parts.append(shell)
             # A glossy star badge on the front of each boot.
             yaw = Matrix.Rotation(math.radians(-FOOT["yaw"] * s), 3, "Z")
-            tip = Vector((FOOT["x"] * s, FOOT["y"], 0)) + yaw @ Vector((0, -0.18, 0))
-            tip.z = 0.17
+            tip = Vector((FOOT["x"] * s, FOOT["y"], 0)) + yaw @ Vector((0, -0.06, 0))
+            tip.z = 0.20
             ok, loc, normal, _ = shell.closest_point_on_mesh(tip + yaw @ Vector((0, -0.4, 0)))
             n = normal.normalized()
             r = UP.cross(n).normalized() * -1
             u = n.cross(r).normalized() * -1
             if u.z < 0:
                 u = -u
-            outline = _outline_star(0.06, 0.03)
+            outline = _outline_star(0.042, 0.021)
             sb = bmesh.new()
-            cf = sb.verts.new(loc + n * 0.018)
-            ring = [sb.verts.new(loc + r * x + u * y + n * 0.008) for x, y in outline]
+            cf = sb.verts.new(loc + n * 0.014)
+            ring = [sb.verts.new(loc + r * x + u * y + n * 0.006) for x, y in outline]
             for i in range(len(ring)):
                 sb.faces.new((cf, ring[i], ring[(i + 1) % len(ring)]))
             badge = _bm_to_obj(f"shoe_badge.{side}", sb, mats["accent"])

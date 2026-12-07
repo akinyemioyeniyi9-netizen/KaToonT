@@ -105,7 +105,7 @@ const RAIL_BUTTON := 56.0
 const DOCK_MARGIN := 10.0
 ## Where the camera looks for each part type: height (m), distance scale, yaw.
 const FRAMES := {
-	"hat": [1.95, 0.82, 0.0], "ears": [1.95, 0.82, 0.0], "eyewear": [1.8, 0.78, 0.0],
+	"hat": [1.92, 0.82, 0.0], "ears": [1.9, 0.82, 0.0], "eyewear": [1.7, 0.74, 0.0],
 	"neck": [1.4, 0.84, 0.0], "feet": [0.15, 0.95, 0.0], "tail": [0.9, 1.05, 160.0],
 }
 const FRAME_BODY := [1.2, 1.12, 0.0]
