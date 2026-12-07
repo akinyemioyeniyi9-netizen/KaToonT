@@ -119,20 +119,41 @@ jobs:
           path: build/android/KaToonT-debug.apk
           retention-days: 14
 
-  ios:
-    name: iOS unsigned IPA (macOS)
-    runs-on: macos-15
-    timeout-minutes: 45
+  # The pinned Godot macOS binary is arm64-only and the Apple-silicon runner pool
+  # was starved of runners on 7 Dec 2026 (iOS job cancelled on PRs 13 to 15). So
+  # Godot exports the Xcode project on Linux and only xcodebuild runs on an Intel
+  # macOS runner (the iPhone build is arm64 whatever the host).
+  ios-export:
+    name: iOS Xcode project export (Linux)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .godot-bin
-          key: godot-macos-templates-${{ hashFiles('tools/versions.env') }}
-      - name: Fetch pinned Godot and export templates
-        run: echo "GODOT_BIN=$(tools/fetch_godot.sh macos --templates)" >> "$GITHUB_ENV"
-      - name: Export Xcode project and build unsigned IPA
-        run: tools/build_ios_unsigned.sh
+          key: godot-linux-templates-${{ hashFiles('tools/versions.env') }}
+      - name: Export Xcode project with pinned Godot
+        run: IOS_STEP=export tools/build_ios_unsigned.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ios-xcode-project
+          path: build/ios
+          retention-days: 1
+
+  ios:
+    name: iOS unsigned IPA (macOS)
+    needs: ios-export
+    runs-on: macos-15-intel
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ios-xcode-project
+          path: build/ios
+      - name: Build unsigned IPA with xcodebuild
+        run: IOS_STEP=build tools/build_ios_unsigned.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: KaToonT-ios-unsigned-ipa
