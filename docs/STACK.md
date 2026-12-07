@@ -30,7 +30,7 @@ KAT-003 section 4.1 says to start the M1 feasibility build on Godot 4.8 and pin 
 | JDK | Temurin 17 | GPL with Classpath Exception (tool only) | PR-02 |
 | Xcode | 26.x on the free `macos-15` or newer runner | Apple (tool only) | PR-02 |
 | Python | 3.12 | PSF (tool only) | PR-02 / PR-03 |
-| Blender | 5.2 LTS | GPL (tool only; outputs are ours) | PR-05 |
+| Blender | 5.2 LTS (5.2.5 in use as the `bpy` Python module for the brand pipeline, `assets/pipeline/brand/requirements.txt`) | GPL (tool only; outputs are ours) | Brand asset package; PR-05 for characters |
 | fastlane | pinned | MIT | PR-25 |
 | godot-cpp | matching 4.8 | MIT | only if a profile needs C++ |
 

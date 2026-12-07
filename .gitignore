@@ -16,6 +16,9 @@ export_presets.local.cfg
 # Pinned toolchain downloads (tools/fetch_godot.sh)
 /.godot-bin/
 
+# Brand pipeline venv (assets/pipeline/brand/build_all.sh)
+/.brand-venv/
+
 # Third-party test addon fetched by CI (tools/fetch_gdunit4.sh)
 /app/addons/gdUnit4/
 /app/reports/

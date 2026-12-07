@@ -19,5 +19,12 @@ Godot Engine's licence text and the licences of its bundled third-party librarie
 | Godot Engine export templates | 4.8-rc2 | MIT | Building the app |
 | GdUnit4 | 6.2.3 | MIT | Headless tests |
 | Gitleaks | 8.30.1 | MIT | Secret scan in CI |
+| Blender (bpy module) | 5.2.5 LTS | GPL-3.0-or-later (tool only; the outputs are KaToonT's) | Brand 3D master, renders and GLB export (`assets/pipeline/brand`) |
+| fontTools | 4.69.1 | MIT | Font instancing and glyph outlines for the brand pipeline |
+| Shapely | 2.2.0 | BSD-3-Clause | Monochrome logo geometry |
+| CairoSVG | 2.9.1 | LGPL-3.0-or-later | SVG to PNG renders |
+| Pillow | 13.0.0 | MIT-CMU | Icon and master PNG composition |
+| NumPy | 2.5.5 | BSD-3-Clause | Launch sting synthesis |
+| FFmpeg | system package | LGPL-2.1-or-later | OGG and MP4 encoding of launch assets |
 
 Components added later (fastlane and others) are added to these tables in the pull request that introduces them.

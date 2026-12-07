@@ -1,0 +1,8 @@
+# KaToonT brand pipeline (development only, never shipped). All free and open source.
+# Python 3.13. bpy is Blender 5.2 LTS as a Python module (GPL; a tool, outputs are ours).
+bpy==5.2.5
+fonttools==4.69.1
+shapely==2.2.0
+CairoSVG==2.9.1
+pillow==13.0.0
+numpy==2.5.5
