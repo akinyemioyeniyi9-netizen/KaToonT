@@ -299,11 +299,7 @@ func _nope(text: String) -> bool:
 	sfx.play_ui(&"ui.nope")
 	haptics.play(&"haptic.nope", 0.5)
 	_message.text = text
-	if not BrandSettings.reduced_motion:
-		var t := create_tween()
-		var x := _message.position.x
-		for dx in [10.0, -8.0, 5.0, 0.0]:
-			t.tween_property(_message, "position:x", x + dx, 0.06)
+	Motion.wobble(_message)  # fx.nope; quiet twin fades back
 	last_feedback = &"nope"
 	feedback.emit(&"nope")
 	return false
