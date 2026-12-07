@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "note": "Spoken names for the bundled colour swatches, so a screen reader never reads a hex code (KAT-004 accessibility rules). Every colour in manifest.json needs an entry; a test enforces it.",
+  "names": {
+    "#FF6B5A": "Coral",
+    "#6540C9": "Violet",
+    "#9D7BFF": "Lavender",
+    "#2DD4BF": "Teal",
+    "#FFB020": "Amber",
+    "#FF8EC6": "Pink",
+    "#7BD88F": "Green",
+    "#5BB8FF": "Sky blue"
+  }
+}
