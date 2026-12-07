@@ -66,6 +66,27 @@ jobs:
           path: app/reports/
           if-no-files-found: ignore
 
+  asset-pipeline:
+    name: Asset pipeline (Blender 5.2 LTS rebuild and budgets)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/pip
+          key: blender-pip-${{ hashFiles('assets/pipeline/requirements-blender.txt') }}
+      - name: System libraries the Blender module loads (headless)
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends \
+            libxrender1 libxxf86vm1 libxfixes3 libxi6 libxkbcommon0 libsm6 libgl1 libegl1
+      - name: Rebuild Kato, hats, thumbnails and sounds; audit budgets; compare with committed
+        run: PYTHON=python3.13 assets/pipeline/build_assets.sh --check
+
   android:
     name: Android APK (no INTERNET permission)
     runs-on: ubuntu-24.04

@@ -65,15 +65,18 @@ class RemoveCharacter extends Command:
 class SetPart extends Command:
 	var _character_id: String
 	var _part: Dictionary
+	var _catalog: PartCatalog
 	var _before: Variant = null  ## previous part dictionary, or null if the slot was empty
 
-	func _init(character_id: String, part: Dictionary) -> void:
+	## With a catalog, unknown slots and part IDs are rejected (PR-05 manifest).
+	func _init(character_id: String, part: Dictionary, catalog: PartCatalog = null) -> void:
 		label = "Change part"
 		_character_id = character_id
 		_part = part
+		_catalog = catalog
 
 	func apply(project: Project) -> String:
-		var err := Character.validate_part(_part)
+		var err := Character.validate_part(_part) if _catalog == null else _catalog.validate(_part)
 		if err != "":
 			return err
 		if not project.characters.has(_character_id):
@@ -102,3 +105,35 @@ class SetPart extends Command:
 				else:
 					c.parts[i] = _before
 				return
+
+
+class RemovePart extends Command:
+	var _character_id: String
+	var _slot: String
+	var _catalog: PartCatalog
+	var _removed: Dictionary = {}
+	var _index := -1
+
+	func _init(character_id: String, slot: String, catalog: PartCatalog = null) -> void:
+		label = "Remove part"
+		_character_id = character_id
+		_slot = slot
+		_catalog = catalog
+
+	func apply(project: Project) -> String:
+		if not project.characters.has(_character_id):
+			return "character not found"
+		if _catalog != null and _catalog.is_required(_slot):
+			return "slot " + _slot + " is required"
+		var c: Character = project.characters[_character_id]
+		for i in c.parts.size():
+			if c.parts[i]["slot"] == _slot:
+				_index = i
+				_removed = c.parts[i].duplicate()
+				c.parts.remove_at(i)
+				return ""
+		return "nothing in slot " + _slot
+
+	func undo(project: Project) -> void:
+		var c: Character = project.characters[_character_id]
+		c.parts.insert(mini(_index, c.parts.size()), _removed)
