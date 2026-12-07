@@ -31,5 +31,11 @@ for p in "${PERMS[@]}"; do
     echo "ok (allowlisted): $p"
   fi
 done
+# Backups must be off so project data never leaves the device (ADR-007).
+if grep -E 'allowBackup' /tmp/katoont-manifest.txt | grep -qiE '=false|=\(type 0x12\)0x0'; then
+  echo "ok: android:allowBackup is false"
+else
+  echo "FAIL: android:allowBackup is not false (ADR-007)"; grep -E 'allowBackup' /tmp/katoont-manifest.txt || echo "(attribute not found)"; fail=1
+fi
 echo "Permissions requested: ${#PERMS[@]}"
 exit $fail
