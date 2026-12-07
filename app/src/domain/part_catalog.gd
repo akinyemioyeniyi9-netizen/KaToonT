@@ -42,6 +42,13 @@ func is_empty() -> bool:
 	return _slots.is_empty()
 
 
+func slot_names() -> Array[String]:
+	var names: Array[String] = []
+	for s: String in _slots:
+		names.append(s)
+	return names
+
+
 func has_slot(slot: String) -> bool:
 	return _slots.has(slot)
 

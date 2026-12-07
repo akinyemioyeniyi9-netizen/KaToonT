@@ -6,6 +6,7 @@
     "app.name": "KaToonT",
     "app.tagline": "Create. Animate. Tell your story.",
     "home.play": "Play",
+    "home.character": "Character Studio",
     "home.mode": "Mode: %s",
     "home.change_mode": "Change mode",
     "home.settings": "Settings",

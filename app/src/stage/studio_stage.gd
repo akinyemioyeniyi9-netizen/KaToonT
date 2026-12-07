@@ -135,6 +135,29 @@ func _build_floor() -> void:
 	add_child(contact)
 
 
+## Camera yaw round Kato in degrees: 0 front, 90 Kato's left side, 180 rear.
+var orbit_deg := 0.0
+var _orbit_tween: Tween
+
+
+## Moves the camera round Kato (an eased glide, or a cut with Reduce Motion).
+func orbit_to(deg: float) -> void:
+	if _orbit_tween != null:
+		_orbit_tween.kill()
+	if BrandSettings.reduced_motion or not is_inside_tree():
+		_set_orbit(deg)
+		return
+	_orbit_tween = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+	_orbit_tween.tween_method(_set_orbit, orbit_deg, deg, 0.45)
+
+
+func _set_orbit(deg: float) -> void:
+	orbit_deg = deg
+	var offset := Vector3(0.8, 0.75, 6.6).rotated(Vector3.UP, deg_to_rad(deg))
+	camera.position = KATO_CENTRE + offset
+	camera.look_at(KATO_CENTRE + Vector3(0, 0.05, 0))
+
+
 ## Screen position of a world point, in this stage's viewport.
 func to_screen(p: Vector3) -> Vector2:
 	return camera.unproject_position(p)

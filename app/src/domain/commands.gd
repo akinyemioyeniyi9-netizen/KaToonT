@@ -89,7 +89,7 @@ class SetPart extends Command:
 		if index == -1 and c.parts.size() >= Validation.MAX_PARTS:
 			return "too many parts"
 		_before = c.parts[index].duplicate() if index != -1 else null
-		var clean := {"slot": _part["slot"], "part_id": _part["part_id"], "colour": _part["colour"]}
+		var clean := Character.clean_part(_part)
 		if index == -1:
 			c.parts.append(clean)
 		else:
@@ -137,3 +137,42 @@ class RemovePart extends Command:
 	func undo(project: Project) -> void:
 		var c: Character = project.characters[_character_id]
 		c.parts.insert(mini(_index, c.parts.size()), _removed)
+
+
+## Sets a worn part's size and turn (whole numbers, within Validation limits).
+class SetPartTransform extends Command:
+	var _character_id: String
+	var _slot: String
+	var _scale_pct: int
+	var _yaw_deg: int
+	var _before: Dictionary = {}
+
+	func _init(character_id: String, slot: String, scale_pct: int, yaw_deg: int) -> void:
+		label = "Change size or turn"
+		_character_id = character_id
+		_slot = slot
+		_scale_pct = scale_pct
+		_yaw_deg = yaw_deg
+
+	func apply(project: Project) -> String:
+		var probe := {"slot": _slot, "part_id": "x", "colour": "#FFFFFF", "scale_pct": _scale_pct, "yaw_deg": _yaw_deg}
+		var err := Character.validate_part(probe)
+		if err != "":
+			return err
+		if not project.characters.has(_character_id):
+			return "character not found"
+		var c: Character = project.characters[_character_id]
+		for i in c.parts.size():
+			if c.parts[i]["slot"] == _slot:
+				_before = c.parts[i].duplicate()
+				c.parts[i]["scale_pct"] = _scale_pct
+				c.parts[i]["yaw_deg"] = _yaw_deg
+				return ""
+		return "nothing in slot " + _slot
+
+	func undo(project: Project) -> void:
+		var c: Character = project.characters[_character_id]
+		for i in c.parts.size():
+			if c.parts[i]["slot"] == _slot:
+				c.parts[i] = _before
+				return

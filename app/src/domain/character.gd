@@ -44,7 +44,7 @@ static func from_dict(d: Variant) -> Dictionary:
 		if seen.has(p["slot"]):
 			return _fail("duplicate slot " + p["slot"])
 		seen[p["slot"]] = true
-		c.parts.append({"slot": p["slot"], "part_id": p["part_id"], "colour": p["colour"]})
+		c.parts.append(clean_part(p))
 	return {"ok": true, "value": c, "error": ""}
 
 
@@ -56,7 +56,26 @@ static func validate_part(p: Variant) -> String:
 	var colour: Variant = p.get("colour")
 	if typeof(colour) != TYPE_STRING or not (colour as String).is_valid_html_color():
 		return "part colour is invalid"
+	for key: String in ["scale_pct", "yaw_deg"]:
+		if p.has(key):
+			var v: Variant = Validation.as_int(p[key])
+			if v == null:
+				return "part %s is not a whole number" % key
+			var lo := Validation.SCALE_PCT_MIN if key == "scale_pct" else Validation.YAW_DEG_MIN
+			var hi := Validation.SCALE_PCT_MAX if key == "scale_pct" else Validation.YAW_DEG_MAX
+			if v < lo or v > hi:
+				return "part %s is outside %d to %d" % [key, lo, hi]
 	return ""
+
+
+## A part dictionary with only the known keys; transforms are optional and
+## stored as integers.
+static func clean_part(p: Dictionary) -> Dictionary:
+	var clean := {"slot": p["slot"], "part_id": p["part_id"], "colour": p["colour"]}
+	for key: String in ["scale_pct", "yaw_deg"]:
+		if p.has(key):
+			clean[key] = int(p[key])
+	return clean
 
 
 static func _fail(message: String) -> Dictionary:
