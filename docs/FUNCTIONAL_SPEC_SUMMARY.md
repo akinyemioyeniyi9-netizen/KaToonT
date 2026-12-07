@@ -6,7 +6,8 @@ Build-time cheat sheet. The controlled source is KAT-002 V2.0 in the KaToonT V2 
 A simplified, accessible version of a professional 3D animation production environment; no modelling or animation skills needed. Studios: Character F01, Object F03, Animation F07, Scene F06, Movie F09, Sound F13, My Creations F12.
 
 ## Approved catalogue (change note, 7 December 2026)
-- Colours (F02): 48 presets in six groups: Basic, Vibrant, Pastel, Skin tones (diverse), Nature, Neutral. The 20 shapes still need names; they support fill, outline, transparency, rotation, resize, layering, grouping.
+- Colours (F02): 48 presets in six groups: Basic, Vibrant, Pastel, Skin tones (diverse), Nature, Neutral. The 20 shapes (names adopted 7 December 2026, IDs stable as shape.<lowercase-name>) support fill, outline, transparency, rotation, resize, layering, grouping.
+- Shapes (F02), 20 in four categories. Basic: Circle, Oval, Square, Rectangle, Triangle. Polygons: Diamond, Pentagon, Hexagon, Octagon, Trapezoid. Curves: Semicircle, Crescent, Ring, Teardrop, Cloud. Symbols: Star, Heart, Arrow, Cross, Lightning bolt.
 - Scene objects (F04), 100: Household furniture 12, Household appliances 12, Kitchen and food 10, Children's toys 15, School and learning 10, Nature 10, Animals 10, Transport 8, Sports and recreation 8, Decorative objects 5. Character parts, shapes and environments are separate.
 - Environments (F05): My Home (indoor) and Adventure Park (outdoor), each with day, golden hour and night moods. Two for first release; more later as content packs. Story categories: Adventure, Family & Friends, Fantasy, Comedy, Learning.
 - Transitions (F10): Fade, Slide, Zoom, Dissolve, Wipe; adjustable duration, previewable before applying.
