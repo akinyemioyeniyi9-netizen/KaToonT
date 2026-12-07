@@ -6,6 +6,14 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 GODOT_BIN="${GODOT_BIN:-$("$ROOT/tools/fetch_godot.sh" macos --templates)}"
 OUT="$ROOT/build/ios"
+
+# Godot 4.8 templates link against the iOS 26 SDK (KAT-003 s17: Xcode 26).
+if [[ -z "${DEVELOPER_DIR:-}" ]]; then
+  XCODE="$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1 || true)"
+  [[ -n "$XCODE" ]] || { echo "Xcode 26 not found; installed:" >&2; ls -d /Applications/Xcode*.app >&2; exit 1; }
+  export DEVELOPER_DIR="$XCODE/Contents/Developer"
+fi
+xcodebuild -version
 rm -rf "$OUT"; mkdir -p "$OUT"
 
 cd "$ROOT/app"
@@ -15,13 +23,18 @@ ls "$OUT"
 
 PROJ="$(ls -d "$OUT"/*.xcodeproj | head -1)"
 SCHEME="$(basename "$PROJ" .xcodeproj)"
+set +e
 xcodebuild -project "$PROJ" -scheme "$SCHEME" -configuration Release \
   -sdk iphoneos -destination 'generic/platform=iOS' \
-  -derivedDataPath "$OUT/DerivedData" \
+  -derivedDataPath "$ROOT/build/ios-derived" \
   CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
-  DEVELOPMENT_TEAM="" build | tail -40
+  DEVELOPMENT_TEAM="" build > "$ROOT/build/xcodebuild.log" 2>&1
+xc_status=$?
+set -e
+grep -E "error:|Undefined symbols|\"_|BUILD (SUCCEEDED|FAILED)" "$ROOT/build/xcodebuild.log" | head -60 || true
+[[ $xc_status -eq 0 ]] || { echo "xcodebuild failed ($xc_status); full log: build/xcodebuild.log" >&2; exit $xc_status; }
 
-APP="$(find "$OUT/DerivedData/Build/Products" -maxdepth 2 -name '*.app' -type d | head -1)"
+APP="$(find "$ROOT/build/ios-derived/Build/Products" -maxdepth 2 -name '*.app' -type d | head -1)"
 [[ -d "$APP" ]] || { echo "no .app produced" >&2; exit 1; }
 mkdir -p "$OUT/pack/Payload"
 cp -R "$APP" "$OUT/pack/Payload/"
