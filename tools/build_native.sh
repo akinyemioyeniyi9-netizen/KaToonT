@@ -13,10 +13,11 @@ case "${1:?platform}" in
   linux)
     scons platform=linux arch=x86_64 target=template_debug -j"$JOBS" ;;
   android)
-    if [[ -z "${ANDROID_NDK_ROOT:-}" ]]; then
-      export ANDROID_NDK_ROOT="$(ls -d "${ANDROID_HOME:?}"/ndk/*/ | sort -V | tail -1)"
-    fi
-    scons platform=android arch=arm64 target=template_release android_api_level=26 -j"$JOBS" ;;
+    NDK_DIR="${ANDROID_NDK_ROOT:-$(ls -d "${ANDROID_HOME:?}"/ndk/*/ | sort -V | tail -1)}"
+    NDK_DIR="${NDK_DIR%/}"
+    export ANDROID_HOME="$(dirname "$(dirname "$NDK_DIR")")"
+    scons platform=android arch=arm64 target=template_release android_api_level=26 \
+      ndk_version="$(basename "$NDK_DIR")" -j"$JOBS" ;;
   ios)
     scons platform=ios arch=arm64 target=template_release ios_min_version=17.0 -j"$JOBS"
     FW="$ROOT/build/native/ios/katoont_native.framework"
