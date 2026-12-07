@@ -29,19 +29,35 @@ var saved_revision := -1
 var last_feedback: StringName = &""
 
 var _stage_area: StageDropArea
-var _tray: HFlowContainer
-var _slot_tabs: KuiChoices
+var _tray: HBoxContainer
+var _slot_tabs: KuiSegmented
 var _slots: Array[String] = []
 var _swatches: Array[Button] = []
-var _undo: KuiButton
-var _redo: KuiButton
-var _remove: KuiButton
+var _undo: KuiActionButton
+var _redo: KuiActionButton
 var _save: KuiButton
 var _size: KuiStepper
 var _turn: KuiStepper
 var _message: Label
 var _state: Label
 var _tiles: Array[PartTile] = []
+var _viewport: SubViewport
+var _bubble: HelloBubble
+var _toast: PanelContainer
+var _sheet: StudioSheet
+var _bar: PanelContainer
+var _chips: KuiHScroll
+var _carousel: KuiHScroll
+var _strip: KuiHScroll
+var _panel: HFlowContainer
+var _view: KuiSegmented
+var _save_row: HBoxContainer
+var _wear: KuiActionButton
+var _hello: KuiActionButton
+var _picked := ""  ## the part last tapped in the carousel, for "Put on"
+var _hello_serial := 0
+var _toast_serial := 0
+var last_voice: StringName = &""
 
 
 func _init(p_catalog: PartCatalog = null, p_store: ProjectStore = null) -> void:
@@ -86,72 +102,80 @@ func _build_ui() -> void:
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(bg)
-	var column := VBoxContainer.new()
-	column.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	column.add_theme_constant_override(&"separation", 0)
-	add_child(column)
 
+	# Kato is fixed and large at the top; the sheet slides up over his plinth.
 	_stage_area = StageDropArea.new()
 	_stage_area.name = "Stage"
 	_stage_area.stretch = true
-	_stage_area.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_stage_area.size_flags_stretch_ratio = 1.0
 	_stage_area.accessibility_name = "Kato's stage"
-	column.add_child(_stage_area)
+	add_child(_stage_area)
 	var viewport := SubViewport.new()
 	viewport.msaa_3d = Viewport.MSAA_4X
 	viewport.audio_listener_enable_3d = true
+	_viewport = viewport
 	_stage_area.add_child(viewport)
 	stage = StudioStage.new(KatoView.new(catalog))
 	viewport.add_child(stage)
 	_stage_area.part_dropped.connect(func(data: Dictionary, at: Vector2) -> void: drop_part(data, at))
 
-	var card := KuiCard.new()
-	card.title = "Character Studio"
-	card.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	card.size_flags_stretch_ratio = 1.1
-	column.add_child(card)
-	# Children are ready before this node's _ready runs, so the card's content box exists.
-	_build_card(card)
+	_bubble = HelloBubble.new()
+	_bubble.name = "HelloBubble"
+	add_child(_bubble)
+
+	# The status line floats just above the sheet (a live region for screen readers).
+	_toast = PanelContainer.new()
+	_toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var toast_box := KuiTheme.box(Tokens.COLOR_BRAND_INK_PANEL, Tokens.RADIUS_CAPSULE)
+	toast_box.content_margin_left = Tokens.SPACE_4
+	toast_box.content_margin_right = Tokens.SPACE_4
+	toast_box.content_margin_top = Tokens.SPACE_1
+	toast_box.content_margin_bottom = Tokens.SPACE_1
+	_toast.add_theme_stylebox_override(&"panel", toast_box)
+	_message = Label.new()
+	_message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_message.add_theme_color_override(&"font_color", Tokens.COLOR_BRAND_PAPER)
+	_message.add_theme_font_size_override(&"font_size", Tokens.FONT_SIZE_LABEL)
+	_message.accessibility_live = AccessibilityServer.LIVE_POLITE
+	_toast.add_child(_message)
+	_toast.visible = false
+	add_child(_toast)
+
+	_sheet = StudioSheet.new()
+	_sheet.name = "Sheet"
+	add_child(_sheet)
+	_sheet.height_changed.connect(func(_h: float) -> void: _place_stage_and_toast())
+	_build_sheet()
+	_build_bar()
+	resized.connect(_relayout)
+	_relayout.call_deferred()
 
 
-func _build_card(card: KuiCard) -> void:
-	var scroll := ScrollContainer.new()
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	card.content.add_child(scroll)
-	var pad := MarginContainer.new()
-	for side: StringName in [&"margin_left", &"margin_right", &"margin_top", &"margin_bottom"]:
-		pad.add_theme_constant_override(side, Tokens.SPACE_4)
-	pad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(pad)
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override(&"separation", Tokens.SPACE_3)
-	pad.add_child(box)
-
-	# View: the accessible alternative to orbiting by touch.
-	var view := KuiSegmented.new()
-	view.setup("View", VIEWS, "studio.view", 0)
-	view.chosen.connect(func(i: int, _v: String) -> void: set_view(i))
-	box.add_child(view)
-
-	# Slots that have parts to choose from.
+## Chips, carousel and colour strip are always there; size, turn, view and Save
+## show as the sheet opens wider.
+func _build_sheet() -> void:
+	var box := _sheet.content
 	for s: String in catalog.slot_names():
 		if s != "body":
 			_slots.append(s)
 	var labels: Array[String] = ["Body"]
 	for s in _slots:
 		labels.append(s.capitalize())
-	_slot_tabs = KuiChoices.new()
+	var chips_scroll := KuiHScroll.new()
+	box.add_child(chips_scroll)
+	_slot_tabs = KuiSegmented.new()
 	_slot_tabs.setup("Part", labels, "studio.slot", 0 if slot == "body" else maxi(0, _slots.find(slot)) + 1)
 	_slot_tabs.chosen.connect(func(i: int, _v: String) -> void: select_slot("body" if i == 0 else _slots[i - 1]))
-	box.add_child(_slot_tabs)
+	chips_scroll.add_child(_slot_tabs)
+	_chips = chips_scroll
 
-	_tray = _flow()
-	box.add_child(_tray)
+	_carousel = KuiHScroll.new()
+	box.add_child(_carousel)
+	_tray = _carousel.row()
+	_tray.custom_minimum_size.y = maxf(64.0, float(BrandSettings.min_touch()))
 
-	var swatches := _flow()
-	box.add_child(swatches)
+	_strip = KuiHScroll.new()
+	box.add_child(_strip)
+	var strip_row := _strip.row()
 	for hex in catalog.colours:
 		var sw := Button.new()
 		sw.custom_minimum_size = Vector2.ONE * BrandSettings.min_touch()
@@ -163,12 +187,15 @@ func _build_card(card: KuiCard) -> void:
 			sw.add_theme_stylebox_override(st, style)
 		sw.add_theme_stylebox_override(&"focus", KuiTheme.focus_ring())
 		sw.pressed.connect(set_colour.bind(hex))
-		swatches.add_child(sw)
+		strip_row.add_child(sw)
 		_swatches.append(sw)
 
 	# Transform panel: steppers are the accessible controls (no gesture needed).
-	var panel := _flow()
-	box.add_child(panel)
+	_panel = HFlowContainer.new()
+	_panel.add_theme_constant_override(&"h_separation", Tokens.TOUCH_GAP)
+	_panel.add_theme_constant_override(&"v_separation", Tokens.TOUCH_GAP)
+	_panel.alignment = FlowContainer.ALIGNMENT_CENTER
+	box.add_child(_panel)
 	_size = KuiStepper.new()
 	_size.setup("size", "studio.size", Validation.SCALE_PCT_MIN / SCALE_STEP - 20, Validation.SCALE_PCT_MAX / SCALE_STEP - 20, 0)
 	_size.offset = 100
@@ -182,40 +209,59 @@ func _build_card(card: KuiCard) -> void:
 	_turn.suffix = "°"
 	_turn.set_value(0, false)
 	_turn.value_changed.connect(func(_v: int) -> void: _apply_transform())
-	panel.add_child(_size)
-	panel.add_child(_turn)
+	_panel.add_child(_size)
+	_panel.add_child(_turn)
 
-	var actions := _flow()
-	box.add_child(actions)
-	_undo = _button("Undo", KuiButton.Style.SECONDARY, undo)
-	_redo = _button("Redo", KuiButton.Style.SECONDARY, redo)
-	_remove = _button("Take off", KuiButton.Style.SECONDARY, take_off)
-	_save = _button("Save", KuiButton.Style.PRIMARY, save)
-	for b in [_undo, _redo, _remove, _save]:
-		actions.add_child(b)
+	# View: the accessible alternative to orbiting by touch.
+	_view = KuiSegmented.new()
+	_view.setup("View", VIEWS, "studio.view", 0)
+	_view.chosen.connect(func(i: int, _v: String) -> void: set_view(i))
+	box.add_child(_view)
 
+	var save_row := HBoxContainer.new()
+	save_row.add_theme_constant_override(&"separation", Tokens.TOUCH_GAP)
+	box.add_child(save_row)
 	_state = Label.new()
-	_state.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_state.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_state.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_state.add_theme_color_override(&"font_color", Tokens.COLOR_THEME_DARK_TEXT_SECONDARY)
 	_state.accessibility_live = AccessibilityServer.LIVE_POLITE
-	box.add_child(_state)
-	_message = Label.new()
-	_message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_message.add_theme_color_override(&"font_color", Tokens.COLOR_THEME_DARK_TEXT_SECONDARY)
-	_message.add_theme_font_size_override(&"font_size", Tokens.FONT_SIZE_LABEL)
-	_message.accessibility_live = AccessibilityServer.LIVE_POLITE
-	box.add_child(_message)
+	save_row.add_child(_state)
+	_save = _button("Save", KuiButton.Style.PRIMARY, save)
+	save_row.add_child(_save)
+	_save_row = save_row
 	_show_slot(slot)
-	_refresh()
 
 
-func _flow() -> HFlowContainer:
-	var f := HFlowContainer.new()
-	f.add_theme_constant_override(&"h_separation", Tokens.TOUCH_GAP)
-	f.add_theme_constant_override(&"v_separation", Tokens.TOUCH_GAP)
-	f.alignment = FlowContainer.ALIGNMENT_CENTER
-	return f
+## The fixed action bar: always on screen, never scrolls.
+func _build_bar() -> void:
+	_bar = PanelContainer.new()
+	var bar_box := KuiTheme.box(Tokens.COLOR_BRAND_INK, 0, Tokens.COLOR_BRAND_INK_PANEL.lightened(0.12), 1)
+	bar_box.content_margin_left = Tokens.SPACE_3
+	bar_box.content_margin_right = Tokens.SPACE_3
+	bar_box.content_margin_top = Tokens.SPACE_2
+	bar_box.content_margin_bottom = Tokens.SPACE_2
+	_bar.add_theme_stylebox_override(&"panel", bar_box)
+	add_child(_bar)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override(&"separation", Tokens.TOUCH_GAP)
+	_bar.add_child(row)
+	_undo = _bar_button("Undo", KuiActionButton.Glyph.UNDO, "studio.undo", undo)
+	_redo = _bar_button("Redo", KuiActionButton.Glyph.REDO, "studio.redo", redo)
+	_wear = _bar_button("Put on", KuiActionButton.Glyph.WEAR, "studio.wear", _on_wear_pressed)
+	_hello = _bar_button("Say hello", KuiActionButton.Glyph.HELLO, "studio.hello", say_hello)
+	for b in [_undo, _redo, _wear, _hello]:
+		row.add_child(b)
+
+
+func _bar_button(text: String, glyph: KuiActionButton.Glyph, test_id: String, action: Callable) -> KuiActionButton:
+	var b := KuiActionButton.new()
+	b.setup(text, glyph, test_id)
+	b.feedback.connect(func(sound: StringName, haptic: StringName) -> void:
+		sfx.play_ui(sound)
+		haptics.play(haptic, 0.3))
+	b.pressed.connect(action)
+	return b
 
 
 func _button(label: String, style: KuiButton.Style, action: Callable) -> KuiButton:
@@ -230,7 +276,45 @@ func _button(label: String, style: KuiButton.Style, action: Callable) -> KuiButt
 	return b
 
 
-# --------------------------------------------------------------- actions --
+# ---------------------------------------------------------------- layout --
+
+## Sizes the bar, the sheet's three snap heights and the stage. Runs whenever
+## the screen or the content changes size (rotation, text size, a new slot).
+func _relayout() -> void:
+	if _bar == null or size.x <= 0.0:
+		return
+	var bar_h := _bar.get_combined_minimum_size().y
+	_bar.position = Vector2(0, size.y - bar_h)
+	_bar.size = Vector2(size.x, bar_h)
+	_sheet.bottom_inset = bar_h
+	var gaps := float(Tokens.SPACE_3)
+	var head := StudioSheet.GRAB_HEIGHT
+	var peek := head + _chips.get_combined_minimum_size().y + gaps + _carousel.get_combined_minimum_size().y
+	var half := peek + gaps + _strip.get_combined_minimum_size().y
+	var full := half
+	for extra: Control in [_panel, _view, _save_row]:
+		if extra.visible:
+			full += gaps + extra.get_combined_minimum_size().y
+	full += 4.0
+	# Kato keeps at least 40% of the screen above the bar, however wide the sheet is.
+	var room := size.y - bar_h - size.y * 0.40
+	full = minf(full, maxf(room, half))
+	half = minf(half, full)
+	peek = minf(peek, half)
+	_sheet.set_snaps([peek, half, full] as Array[float])
+	_place_stage_and_toast()
+
+
+## The stage fills the space above the *small* sheet; a wider sheet slides over his plinth.
+func _place_stage_and_toast() -> void:
+	if _sheet == null or _stage_area == null:
+		return
+	var peek_top := size.y - _sheet.bottom_inset - _sheet.snaps[0]
+	_stage_area.position = Vector2.ZERO
+	_stage_area.size = Vector2(size.x, maxf(0.0, peek_top))
+	_toast.size = _toast.get_combined_minimum_size()
+	_toast.position = Vector2((size.x - _toast.size.x) / 2.0, _sheet.top_y() - _toast.size.y - Tokens.SPACE_2)
+
 
 func character() -> Character:
 	return project.characters[CHARACTER_ID]
@@ -271,8 +355,9 @@ func _show_slot(of_slot: String) -> void:
 		var spec := catalog.part(of_slot, part_id)
 		var tile := PartTile.new()
 		tile.setup(of_slot, part_id, "%s %s" % [spec.get("name", part_id), of_slot], load(spec["thumbnail"]))
-		tile.accessibility_description = "Press to wear it. Or drag it onto Kato."
-		tile.pressed.connect(wear.bind(of_slot, part_id))
+		tile.accessibility_description = "Press to wear it."
+		tile.drag_enabled = false  # a swipe scrolls the carousel; pressing wears the part
+		tile.pressed.connect(_on_tile_pressed.bind(of_slot, part_id))
 		_tray.add_child(tile)
 		_tiles.append(tile)
 
@@ -386,6 +471,81 @@ func is_saved() -> bool:
 
 func _say(text: String) -> void:
 	_message.text = text
+	_show_toast()
+
+
+## The status line fades in above the sheet for a moment (no motion under Reduce Motion).
+func _show_toast() -> void:
+	if _toast == null:
+		return
+	_toast_serial += 1
+	var serial := _toast_serial
+	_toast.visible = true
+	_toast.modulate.a = 1.0
+	_place_stage_and_toast()
+	if not is_inside_tree():
+		return
+	await get_tree().create_timer(2.2).timeout
+	if serial != _toast_serial or not is_instance_valid(_toast):
+		return
+	if BrandSettings.reduced_motion:
+		_toast.visible = false
+		return
+	var fade := create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	fade.tween_property(_toast, "modulate:a", 0.0, 0.25)
+	fade.tween_callback(func() -> void:
+		if serial == _toast_serial:
+			_toast.visible = false)
+
+
+func _on_tile_pressed(of_slot: String, part_id: String) -> void:
+	_picked = part_id
+	wear(of_slot, part_id)
+
+
+## "Put on" wears the part last tapped in this slot, or the first one; when
+## something is already worn it becomes "Take off".
+func _on_wear_pressed() -> void:
+	if not worn(slot).is_empty() and slot != "body":
+		take_off()
+		return
+	var ids := catalog.parts_in(slot)
+	if slot == "body" or ids.is_empty():
+		_nope("Pick a part type with parts first.")
+		return
+	wear(slot, _picked if ids.has(_picked) else ids[0])
+
+
+## Say hello: the same premium wave, voice and "Hi!" bubble as the proof screen.
+func say_hello() -> void:
+	var kato := stage.kato
+	kato.wave(stage.camera.global_position)
+	_message.text = HelloBubble.SPOKEN
+	_show_toast()
+	last_feedback = &"hello"
+	feedback.emit(&"hello")
+	_hello_serial += 1
+	var serial := _hello_serial
+	var delay := AssemblyProof.HELLO_VOICE_DELAY_QUIET if BrandSettings.reduced_motion else AssemblyProof.HELLO_VOICE_DELAY
+	await get_tree().create_timer(delay).timeout
+	if serial != _hello_serial or not is_inside_tree():
+		return  # pressed again: the newer hello speaks
+	var id := Sfx.hello_id()
+	last_voice = id if sfx.play_at(id, kato.voice) else &""
+	haptics.play(&"haptic.tick", 0.35)
+	_bubble.show_hi(_bubble_anchor())
+
+
+## Just above Kato's head (or hat), a little to his left, in this screen's coordinates.
+func _bubble_anchor() -> Vector2:
+	var kato := stage.kato
+	var top := kato.hat_socket_position().y + (0.6 if kato.hat_id != "" else 0.22)
+	var head := Vector3(kato.global_position.x + 0.3, top, kato.global_position.z)
+	var on_stage := stage.to_screen(head)
+	var vp_size := Vector2(_viewport.size)
+	var area := _stage_area.get_global_rect()
+	var scale_to_area := area.size / vp_size if vp_size.x > 0 and vp_size.y > 0 else Vector2.ONE
+	return area.position + on_stage * scale_to_area - get_global_rect().position
 
 
 func _nope(text: String) -> bool:
@@ -393,6 +553,7 @@ func _nope(text: String) -> bool:
 	haptics.play(&"haptic.nope", 0.5)
 	_message.text = text
 	Motion.wobble(_message)
+	_show_toast()
 	last_feedback = &"nope"
 	feedback.emit(&"nope")
 	return false
@@ -409,7 +570,12 @@ func _refresh() -> void:
 	_undo.disabled = not bus.can_undo()
 	_redo.disabled = not bus.can_redo()
 	var current := worn(slot)
-	_remove.disabled = current.is_empty() or slot == "body"
+	var can_remove := not current.is_empty() and slot != "body"
+	if can_remove:
+		_wear.set_label("Take off", KuiActionButton.Glyph.REMOVE)
+	else:
+		_wear.set_label("Put on", KuiActionButton.Glyph.WEAR)
+	_wear.disabled = slot == "body" or catalog.parts_in(slot).is_empty()
 	_state.text = "Saved" if is_saved() else "Not saved yet"
 	_size.set_value((int(current.get("scale_pct", 100)) - 100) / SCALE_STEP, false)
 	_turn.set_value(int(current.get("yaw_deg", 0)) / YAW_STEP, false)
@@ -418,6 +584,7 @@ func _refresh() -> void:
 	var fitted: bool = catalog.slot_info(slot).get("attach", "socket") == "skinned"
 	_size.visible = slot != "body" and not fitted
 	_turn.visible = slot != "body" and not fitted
+	_panel.visible = _size.visible
 	var tinted := _colour_target()
 	for sw in _swatches:
 		sw.disabled = current.is_empty()
@@ -425,3 +592,4 @@ func _refresh() -> void:
 	for t in _tiles:
 		t.set_pressed_no_signal(t.part_id == current.get("part_id", ""))
 	_stage_area.accessibility_description = A11y.describe_character(character(), catalog)
+	_relayout.call_deferred()

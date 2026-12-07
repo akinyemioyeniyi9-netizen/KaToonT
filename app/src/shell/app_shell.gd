@@ -20,6 +20,7 @@ var current: StringName = HOME
 var proof: AssemblyProof
 var character_studio: CharacterStudio
 var shapes_studio: ShapesStudio
+var _studio_checks: KuiButton
 
 var _screens: Dictionary = {}
 var _history: Array[StringName] = []
@@ -166,8 +167,7 @@ func _build_home() -> Control:
 	tag.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	tag.add_theme_color_override(&"font_color", Tokens.COLOR_THEME_DARK_TEXT_SECONDARY)
 	box.add_child(tag)
-	box.add_child(_nav_button(Strings.t("home.play"), "shell.play", KuiButton.Style.PRIMARY, STUDIO))
-	box.add_child(_nav_button(Strings.t("home.character"), "shell.character", KuiButton.Style.SECONDARY, CHARACTER))
+	box.add_child(_nav_button(Strings.t("home.play"), "shell.play", KuiButton.Style.PRIMARY, CHARACTER))
 	box.add_child(_nav_button(Strings.t("home.shapes"), "shell.shapes", KuiButton.Style.SECONDARY, SHAPES))
 	_home_mode = Label.new()
 	_home_mode.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -350,6 +350,7 @@ func _build_studio() -> Control:
 		panel.closed.connect(panel.queue_free)
 		holder.add_child(panel))
 	holder.add_child(checks)
+	_studio_checks = checks
 	return holder
 
 
@@ -368,6 +369,20 @@ func _build_character_studio() -> Control:
 	back_button.offset_top = Tokens.SPACE_4
 	back_button.pressed.connect(back)
 	holder.add_child(back_button)
+	# Device checks live on the proof screen; this opens them from the dress-up screen.
+	var checks := KuiButton.new()
+	checks.style = KuiButton.Style.SECONDARY
+	checks.text = Strings.t("nav.checks")
+	Kui.identify(checks, "Device checks", "shell.character.checks")
+	checks.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	checks.offset_left = -96
+	checks.offset_top = Tokens.SPACE_4
+	checks.offset_right = -Tokens.SPACE_4
+	checks.pressed.connect(func() -> void:
+		go(STUDIO)
+		if _studio_checks != null:
+			_studio_checks.pressed.emit())
+	holder.add_child(checks)
 	return holder
 
 
