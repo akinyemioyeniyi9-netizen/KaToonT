@@ -6,6 +6,15 @@ extends RefCounted
 const MAX_NAME_LENGTH := 60
 const MAX_CHARACTERS := 500
 const MAX_PARTS := 64
+const MAX_SHAPES := 200
+## Shape item limits (KAT-F02): whole numbers on a 1000 x 1000 board.
+const BOARD := 1000
+const ALPHA_PCT_MIN := 10
+const ALPHA_PCT_MAX := 100
+const SHAPE_SIZE_MIN := 20
+const SHAPE_SIZE_MAX := 300
+const ROTATION_MIN := -180
+const ROTATION_MAX := 180
 ## Permitted part transforms (KAT-F01 AC-F01.5): whole numbers, so saved files compare exactly.
 const SCALE_PCT_MIN := 80
 const SCALE_PCT_MAX := 125

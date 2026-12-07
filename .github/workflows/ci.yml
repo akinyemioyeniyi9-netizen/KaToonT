@@ -40,6 +40,8 @@ jobs:
         run: python3 design/generate_tokens.py --check
       - name: Token checks (contrast, springs, state contract, hard-coded colours)
         run: python3 tests/check_tokens.py
+      - name: Catalogue counts (20 shapes, 48 colours)
+        run: python3 tests/check_catalogue.py
       - name: Gate evidence file is valid and honest
         run: python3 tools/gate_evidence.py --check
       - name: No networking APIs in source

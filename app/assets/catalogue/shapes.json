@@ -1,0 +1,124 @@
+{
+  "schemaVersion": 1,
+  "note": "Exactly 20 shape presets in four categories of five (KAT-002 AC-F02.7). IDs never change if a label is renamed.",
+  "categories": [
+    {
+      "id": "basic",
+      "name": "Basic"
+    },
+    {
+      "id": "polygons",
+      "name": "Polygons"
+    },
+    {
+      "id": "curves",
+      "name": "Curves"
+    },
+    {
+      "id": "symbols",
+      "name": "Symbols"
+    }
+  ],
+  "shapes": [
+    {
+      "id": "shape.circle",
+      "name": "Circle",
+      "category": "basic"
+    },
+    {
+      "id": "shape.oval",
+      "name": "Oval",
+      "category": "basic"
+    },
+    {
+      "id": "shape.square",
+      "name": "Square",
+      "category": "basic"
+    },
+    {
+      "id": "shape.rectangle",
+      "name": "Rectangle",
+      "category": "basic"
+    },
+    {
+      "id": "shape.triangle",
+      "name": "Triangle",
+      "category": "basic"
+    },
+    {
+      "id": "shape.diamond",
+      "name": "Diamond",
+      "category": "polygons"
+    },
+    {
+      "id": "shape.pentagon",
+      "name": "Pentagon",
+      "category": "polygons"
+    },
+    {
+      "id": "shape.hexagon",
+      "name": "Hexagon",
+      "category": "polygons"
+    },
+    {
+      "id": "shape.octagon",
+      "name": "Octagon",
+      "category": "polygons"
+    },
+    {
+      "id": "shape.trapezoid",
+      "name": "Trapezoid",
+      "category": "polygons"
+    },
+    {
+      "id": "shape.semicircle",
+      "name": "Semicircle",
+      "category": "curves"
+    },
+    {
+      "id": "shape.crescent",
+      "name": "Crescent",
+      "category": "curves"
+    },
+    {
+      "id": "shape.ring",
+      "name": "Ring",
+      "category": "curves"
+    },
+    {
+      "id": "shape.teardrop",
+      "name": "Teardrop",
+      "category": "curves"
+    },
+    {
+      "id": "shape.cloud",
+      "name": "Cloud",
+      "category": "curves"
+    },
+    {
+      "id": "shape.star",
+      "name": "Star",
+      "category": "symbols"
+    },
+    {
+      "id": "shape.heart",
+      "name": "Heart",
+      "category": "symbols"
+    },
+    {
+      "id": "shape.arrow",
+      "name": "Arrow",
+      "category": "symbols"
+    },
+    {
+      "id": "shape.cross",
+      "name": "Cross",
+      "category": "symbols"
+    },
+    {
+      "id": "shape.lightning-bolt",
+      "name": "Lightning bolt",
+      "category": "symbols"
+    }
+  ]
+}
