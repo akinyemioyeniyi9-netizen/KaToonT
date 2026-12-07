@@ -7,6 +7,9 @@ extends Node3D
 const PUFFS := 12
 const LIFETIME := 0.55
 
+## The puff tween; movie export pauses it and steps it from the frame clock.
+var tween: Tween
+
 static var _mesh: SphereMesh
 static var _material: StandardMaterial3D
 
@@ -34,7 +37,7 @@ func _burst(radius: float, tint: Color) -> void:
 		_material.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
 		_material.roughness = 1.0
 		_material.vertex_color_use_as_albedo = false
-	var tween := create_tween().set_parallel(true)
+	tween = create_tween().set_parallel(true)
 	for i in PUFFS:
 		var a := TAU * i / PUFFS
 		var dir := Vector3(cos(a), 0, sin(a))

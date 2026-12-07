@@ -9,6 +9,13 @@
       "source": "https://github.com/godotengine/godot-builds/releases/tag/4.8-rc2"
     },
     {
+      "name": "godot-cpp",
+      "version": "10.0.0-stable (commit 507ed9d)",
+      "license": "MIT",
+      "shipped": true,
+      "source": "https://github.com/godotengine/godot-cpp/releases/tag/10.0.0-stable"
+    },
+    {
       "name": "Fredoka",
       "version": "google/fonts 4662aa0",
       "license": "OFL-1.1",

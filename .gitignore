@@ -65,3 +65,5 @@ __pycache__/
 .DS_Store
 Thumbs.db
 *.swp
+/.godot-cpp/
+/app/bin/

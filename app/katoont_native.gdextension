@@ -1,0 +1,11 @@
+[configuration]
+entry_symbol = "katoont_native_init"
+compatibility_minimum = "4.3"
+reloadable = false
+
+[libraries]
+android.debug.arm64 = "res://bin/libkatoont_native.android.template_release.arm64.so"
+android.release.arm64 = "res://bin/libkatoont_native.android.template_release.arm64.so"
+ios.debug = "res://bin/katoont_native.xcframework"
+ios.release = "res://bin/katoont_native.xcframework"
+linux.debug.x86_64 = "res://bin/libkatoont_native.linux.template_debug.x86_64.so"
