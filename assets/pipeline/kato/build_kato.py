@@ -632,7 +632,16 @@ def build_hat_clapper(mats) -> bpy.types.Object:
     hinge.location = (-w / 2 + 0.04, 0, h + 0.095)
     apply_all(hinge)
     assign(hinge, mats["gold"])
-    return join([slate, band, arm, hinge], "Hat_Clapper")
+    clapper = join([slate, band, arm, hinge], "Hat_Clapper")
+    _seat(clapper, 0.17)
+    return clapper
+
+
+def _seat(obj: bpy.types.Object, depth: float) -> None:
+    """Sinks a hat `depth` into the head. Kato's crown is narrow, so a hat with a
+    wide rim must sit lower or it floats above the head (seen on device)."""
+    obj.location.z -= depth
+    apply_all(obj)
 
 
 def build_hat_cap(mats) -> bpy.types.Object:
@@ -654,7 +663,9 @@ def build_hat_cap(mats) -> bpy.types.Object:
     button.location = (0, 0, 0.26)
     apply_all(button)
     assign(button, mats["hat_accent"])
-    return join([dome, brim, button], "Hat_Cap")
+    cap = join([dome, brim, button], "Hat_Cap")
+    _seat(cap, 0.05)
+    return cap
 
 
 def build_hat_crown(mats) -> bpy.types.Object:
@@ -685,7 +696,9 @@ def build_hat_crown(mats) -> bpy.types.Object:
         apply_all(g)
         assign(g, mats["gem"] if k % 2 else mats["hat_accent"])
         gems.append(g)
-    return join([crown] + gems, "Hat_Crown")
+    crown_hat = join([crown] + gems, "Hat_Crown")
+    _seat(crown_hat, 0.04)
+    return crown_hat
 
 
 def build_hat_bow(mats) -> bpy.types.Object:
@@ -708,7 +721,9 @@ def build_hat_bow(mats) -> bpy.types.Object:
     apply_all(knot)
     assign(knot, mats["hat_accent"])
     objs.append(knot)
-    return join(objs, "Hat_Bow")
+    bow = join(objs, "Hat_Bow")
+    _seat(bow, 0.02)
+    return bow
 
 
 HATS = {
