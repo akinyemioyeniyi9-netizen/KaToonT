@@ -153,9 +153,49 @@ func orbit_to(deg: float) -> void:
 
 func _set_orbit(deg: float) -> void:
 	orbit_deg = deg
-	var offset := Vector3(0.8, 0.75, 6.6).rotated(Vector3.UP, deg_to_rad(deg))
-	camera.position = KATO_CENTRE + offset
-	camera.look_at(KATO_CENTRE + Vector3(0, 0.05, 0))
+	_apply_camera()
+
+
+## Turns the camera by `deg` straight away (dragging the stage).
+func orbit_by(deg: float) -> void:
+	if _orbit_tween != null:
+		_orbit_tween.kill()
+	_set_orbit(clampf(orbit_deg + deg, -180.0, 180.0))
+
+
+var frame_y := KATO_CENTRE.y  ## height the camera looks at
+var frame_scale := 1.0  ## 1 = whole Kato; smaller = closer
+var frame_shift := 0.0  ## metres to lift Kato on screen (room for the dock)
+var _frame_tween: Tween
+
+
+## Glides the camera to look at height `y` at `scale` distance, lifting Kato by
+## `shift_px` of a `screen_h`-pixel-high view (a cut under Reduce Motion).
+func frame_to(y: float, scale: float, shift_px: float, screen_h: float) -> void:
+	var metres_per_px := 2.0 * 6.6 * scale * tan(deg_to_rad(camera.fov / 2.0)) / maxf(screen_h, 1.0)
+	var to := Vector3(y, scale, shift_px * metres_per_px)
+	if _frame_tween != null:
+		_frame_tween.kill()
+	if BrandSettings.reduced_motion or not is_inside_tree():
+		_set_frame(to)
+		return
+	var from := Vector3(frame_y, frame_scale, frame_shift)
+	_frame_tween = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+	_frame_tween.tween_method(func(t: float) -> void: _set_frame(from.lerp(to, t)), 0.0, 1.0, 0.6)
+
+
+func _set_frame(v: Vector3) -> void:
+	frame_y = v.x
+	frame_scale = v.y
+	frame_shift = v.z
+	_apply_camera()
+
+
+func _apply_camera() -> void:
+	var target := Vector3(0, frame_y - frame_shift, 0)
+	var offset := Vector3(0.8, 0.75, 6.6).rotated(Vector3.UP, deg_to_rad(orbit_deg)) * frame_scale
+	camera.position = target + offset
+	camera.look_at(target + Vector3(0, 0.05, 0))
 
 
 ## Screen position of a world point, in this stage's viewport.

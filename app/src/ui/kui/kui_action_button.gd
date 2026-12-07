@@ -4,13 +4,15 @@ extends Button
 ## are always shown, so it never relies on the icon alone. Press feedback is a
 ## small scale dip (none under Reduce Motion).
 
-enum Glyph { UNDO, REDO, WEAR, REMOVE, HELLO }
+enum Glyph { UNDO, REDO, WEAR, REMOVE, HELLO, SAVE, TUNE }
 
 signal feedback(sound: StringName, haptic: StringName)
 
 var glyph := Glyph.UNDO
 var label := ""
 var _scale_tween: Tween
+var _glass := false
+var _attention := false
 
 
 func setup(p_label: String, p_glyph: Glyph, test_id: String) -> void:
@@ -31,6 +33,37 @@ func setup(p_label: String, p_glyph: Glyph, test_id: String) -> void:
 	button_down.connect(_dip.bind(0.95))
 	button_up.connect(_dip.bind(1.0))
 	pressed.connect(func() -> void: feedback.emit(&"ui.tap", &"haptic.tick"))
+
+
+## Round glass look for floating rails over the stage.
+func set_glass() -> void:
+	var glass := Tokens.COLOR_BRAND_INK_PANEL
+	glass.a = 0.78
+	var edge := Tokens.COLOR_BRAND_PAPER
+	edge.a = 0.16
+	var normal := KuiTheme.box(glass, Tokens.RADIUS_CAPSULE, edge, 1)
+	var on := KuiTheme.box(glass, Tokens.RADIUS_CAPSULE, BrandSettings.mode_colour(), 2)
+	for st: StringName in [&"normal", &"hover", &"disabled"]:
+		add_theme_stylebox_override(st, normal)
+	for st: StringName in [&"pressed", &"hover_pressed"]:
+		add_theme_stylebox_override(st, on)
+	_glass = true
+
+
+## A mode-coloured ring says "needs doing" (unsaved changes) without words.
+func set_attention(on: bool) -> void:
+	if _attention != on:
+		_attention = on
+		if _glass:
+			var glass := Tokens.COLOR_BRAND_INK_PANEL
+			glass.a = 0.78
+			var edge := BrandSettings.mode_colour() if on else Tokens.COLOR_BRAND_PAPER
+			if not on:
+				edge.a = 0.16
+			var box := KuiTheme.box(glass, Tokens.RADIUS_CAPSULE, edge, 2 if on else 1)
+			for st: StringName in [&"normal", &"hover", &"disabled"]:
+				add_theme_stylebox_override(st, box)
+		queue_redraw()
 
 
 func set_label(p_label: String, p_glyph: Glyph) -> void:
@@ -64,6 +97,8 @@ func _draw() -> void:
 	draw_string(font, Vector2(4.0, size.y - 10.0), label, HORIZONTAL_ALIGNMENT_CENTER, size.x - 8.0, font_size, colour)
 	var centre := Vector2(size.x / 2.0, (size.y - 22.0) / 2.0)
 	_draw_glyph(centre, 11.0, colour)
+	if _attention:
+		draw_circle(Vector2(size.x - 11.0, 11.0), 4.5, BrandSettings.mode_colour())
 
 
 func _draw_glyph(c: Vector2, r: float, colour: Color) -> void:
@@ -91,3 +126,14 @@ func _draw_glyph(c: Vector2, r: float, colour: Color) -> void:
 			draw_polyline(PackedVector2Array([c + Vector2(-r * 0.4, r * 0.6), c + Vector2(-r * 0.7, r * 1.1), c + Vector2(0.0, r * 0.6)]), colour, w, true)
 			for dx in [-0.45, 0.0, 0.45]:
 				draw_circle(c + Vector2(dx * r, -r * 0.1), 1.8, colour)
+		Glyph.SAVE:
+			# A tray with an arrow dropping into it.
+			draw_polyline(PackedVector2Array([c + Vector2(-r, r * 0.1), c + Vector2(-r, r * 0.9), c + Vector2(r, r * 0.9), c + Vector2(r, r * 0.1)]), colour, w, true)
+			draw_line(c + Vector2(0, -r), c + Vector2(0, r * 0.45), colour, w, true)
+			draw_polyline(PackedVector2Array([c + Vector2(-r * 0.5, -r * 0.05), c + Vector2(0, r * 0.5), c + Vector2(r * 0.5, -r * 0.05)]), colour, w, true)
+		Glyph.TUNE:
+			# Two sliders.
+			for row in [-0.5, 0.5]:
+				draw_line(c + Vector2(-r, r * row), c + Vector2(r, r * row), colour, w, true)
+			draw_circle(c + Vector2(-r * 0.35, -r * 0.5), 3.4, colour)
+			draw_circle(c + Vector2(r * 0.4, r * 0.5), 3.4, colour)
