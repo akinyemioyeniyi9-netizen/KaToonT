@@ -310,9 +310,20 @@ func take_off() -> bool:
 	return true
 
 
-## Recolours the part in the current slot (the body for "body").
-func set_colour(hex: String) -> bool:
+## The part a colour choice changes: the worn part, or the body when the part
+## is plush that follows Kato's colour (ears, most tails: "recolour": "body").
+func _colour_target() -> Dictionary:
 	var current := worn(slot)
+	if slot != "body" and not current.is_empty() \
+			and catalog.part(slot, current["part_id"]).get("recolour", "part") == "body":
+		return worn("body")
+	return current
+
+
+## Recolours the part in the current slot (the body for "body", and for
+## parts that follow the body colour).
+func set_colour(hex: String) -> bool:
+	var current := _colour_target()
 	if current.is_empty():
 		return _nope("Put something on first.")
 	var part := current.duplicate()
@@ -402,11 +413,15 @@ func _refresh() -> void:
 	_state.text = "Saved" if is_saved() else "Not saved yet"
 	_size.set_value((int(current.get("scale_pct", 100)) - 100) / SCALE_STEP, false)
 	_turn.set_value(int(current.get("yaw_deg", 0)) / YAW_STEP, false)
-	_size.visible = slot != "body"
-	_turn.visible = slot != "body"
+	# Skinned parts (ears, glasses, scarf, shoes, tails) fit Kato's shape, so
+	# only socket parts (hats) can be resized and turned.
+	var fitted: bool = catalog.slot_info(slot).get("attach", "socket") == "skinned"
+	_size.visible = slot != "body" and not fitted
+	_turn.visible = slot != "body" and not fitted
+	var tinted := _colour_target()
 	for sw in _swatches:
 		sw.disabled = current.is_empty()
-		sw.accessibility_description = "Selected" if String(sw.get_meta(&"colour")).to_upper() == String(current.get("colour", "")).to_upper() else ""
+		sw.accessibility_description = "Selected" if String(sw.get_meta(&"colour")).to_upper() == String(tinted.get("colour", "")).to_upper() else ""
 	for t in _tiles:
 		t.set_pressed_no_signal(t.part_id == current.get("part_id", ""))
 	_stage_area.accessibility_description = A11y.describe_character(character(), catalog)

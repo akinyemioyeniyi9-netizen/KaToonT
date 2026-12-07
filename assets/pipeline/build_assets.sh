@@ -32,8 +32,12 @@ committed, fresh = (json.load(open(p)) for p in sys.argv[1:3])
 def shape(m):
     m = json.loads(json.dumps(m))
     tris = {"kato": m["character"].pop("triangles")}
-    for p in m["slots"]["hat"]["parts"]:
-        tris[p["id"]] = p.pop("triangles")
+    for slot, spec in m["slots"].items():
+        if "replaced_triangles" in spec:
+            tris[slot + " built-in"] = spec.pop("replaced_triangles")
+        for p in spec["parts"]:
+            if "triangles" in p:
+                tris[p["id"]] = p.pop("triangles")
     return m, tris
 (a, ta), (b, tb) = shape(committed), shape(fresh)
 problems = []

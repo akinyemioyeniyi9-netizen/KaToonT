@@ -33,7 +33,9 @@ static func from_json(text: String) -> PartCatalog:
 		for p: Dictionary in spec.get("parts", []):
 			parts[p["id"]] = p
 			order.append(p["id"])
-		cat._slots[slot] = {"required": spec.get("required", false), "socket": spec.get("socket", ""), "parts": parts}
+		cat._slots[slot] = {"required": spec.get("required", false), "socket": spec.get("socket", ""), "parts": parts,
+			"attach": spec.get("attach", "socket"), "bone": spec.get("bone", ""),
+			"replaces": spec.get("replaces", []), "default": spec.get("default", "")}
 		cat._order[slot] = order
 	return cat
 
@@ -47,6 +49,16 @@ func slot_names() -> Array[String]:
 	for s: String in _slots:
 		names.append(s)
 	return names
+
+
+## How a slot's parts attach: "socket" (rigid, on a socket bone) or
+## "skinned" (bound to Kato's own skeleton), plus the Kato nodes a worn part
+## hides ("replaces") and the built-in part shown when nothing is worn.
+func slot_info(slot: String) -> Dictionary:
+	if not _slots.has(slot):
+		return {}
+	var s: Dictionary = _slots[slot]
+	return {"attach": s["attach"], "bone": s["bone"], "replaces": s["replaces"], "default": s["default"]}
 
 
 func has_slot(slot: String) -> bool:

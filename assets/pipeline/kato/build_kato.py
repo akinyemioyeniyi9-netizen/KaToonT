@@ -58,10 +58,12 @@ PALETTE = {
 BUDGET = {
     "kato_triangles": 8500,      # Kato without a hat
     "hat_triangles": 1500,       # each hat part
-    "worn_triangles": 10000,     # Kato wearing any one hat
+    "worn_triangles": 10000,     # Kato in his heaviest outfit (one part per slot)
     "bones": 64,
     "influences": 4,
     "texture_px": 1024,
+    # Per-slot allowances that keep the heaviest outfit within worn_triangles.
+    "slot_triangles": {"hat": 850, "ears": 600, "eyewear": 310, "neck": 360, "feet": 270, "tail": 240},
 }
 
 
@@ -160,7 +162,11 @@ def look_rotation(forward: Vector, up: Vector = UP) -> Quaternion:
 def material(name: str, colour: str, rough: float, *, sheen: float = 0.0, sheen_tint: str | None = None,
              coat: float = 0.0, coat_rough: float = 0.05, metal: float = 0.0, emission: float = 0.0,
              image: bpy.types.Image | None = None) -> bpy.types.Material:
+    old = bpy.data.materials.get(name)
+    if old is not None:  # free the name: GLBs must carry it exactly (no .001)
+        old.name = name + "~built"
     mat = bpy.data.materials.new(name)
+    assert mat.name == name, mat.name
     mat.use_nodes = True
     nt = mat.node_tree
     bsdf = nt.nodes["Principled BSDF"]
@@ -639,12 +645,12 @@ def build_hat_cap(mats) -> bpy.types.Object:
     dome = mesh_object("Cap_Dome", bm)
     shade_smooth(dome)
     assign(dome, mats["hat_main"])
-    brim = ellipsoid("Cap_Brim", (0.26, 0.24, 0.022), 20, 8)
+    brim = ellipsoid("Cap_Brim", (0.26, 0.24, 0.022), 16, 6)
     brim.location = (0, -0.30, 0.02)
     brim.rotation_euler = (math.radians(-8), 0, 0)
     apply_all(brim)
     assign(brim, mats["hat_accent"])
-    button = uv_sphere("Cap_Button", 0.04, 10, 6)
+    button = uv_sphere("Cap_Button", 0.04, 8, 4)
     button.location = (0, 0, 0.26)
     apply_all(button)
     assign(button, mats["hat_accent"])
@@ -674,7 +680,7 @@ def build_hat_crown(mats) -> bpy.types.Object:
     gems = []
     for k in range(n):
         a = 2 * math.pi * (k * 2) / (n * 2)
-        g = uv_sphere(f"Crown_Gem{k}", 0.034, 8, 5)
+        g = uv_sphere(f"Crown_Gem{k}", 0.034, 6, 4)
         g.location = (math.cos(a) * r_out * 1.04, math.sin(a) * r_out * 1.04, h + 0.10)
         apply_all(g)
         assign(g, mats["gem"] if k % 2 else mats["hat_accent"])
@@ -685,19 +691,19 @@ def build_hat_crown(mats) -> bpy.types.Object:
 def build_hat_bow(mats) -> bpy.types.Object:
     objs = []
     for s in (-1, 1):
-        lobe = ellipsoid(f"Bow_Lobe{s}", (0.17, 0.07, 0.11), 16, 10)
+        lobe = ellipsoid(f"Bow_Lobe{s}", (0.17, 0.07, 0.11), 12, 8)
         lobe.rotation_euler = (0, math.radians(18 * s), 0)
         lobe.location = (0.15 * s, 0, 0.10)
         apply_all(lobe)
         assign(lobe, mats["hat_main"])
         objs.append(lobe)
-        tail = ellipsoid(f"Bow_Tail{s}", (0.05, 0.03, 0.12), 10, 8)
+        tail = ellipsoid(f"Bow_Tail{s}", (0.05, 0.03, 0.12), 8, 6)
         tail.rotation_euler = (0, math.radians(30 * s), 0)
         tail.location = (0.07 * s, 0.01, 0.0)
         apply_all(tail)
         assign(tail, mats["hat_main"])
         objs.append(tail)
-    knot = ellipsoid("Bow_Knot", (0.065, 0.075, 0.07), 12, 8)
+    knot = ellipsoid("Bow_Knot", (0.065, 0.075, 0.07), 10, 6)
     knot.location = (0, 0, 0.10)
     apply_all(knot)
     assign(knot, mats["hat_accent"])
@@ -1383,17 +1389,27 @@ def hide_all_but(keep) -> None:
             o.hide_render = o not in keep
 
 
-def render_thumbnail(obj: bpy.types.Object, path: Path, res: int = 256) -> None:
-    """KAT-004: asset icons are real renders under the standard thumbnail rig."""
-    pts = [obj.matrix_world @ Vector(c) for c in obj.bound_box]
+def render_thumbnail(obj, path: Path, res: int = 256, context=(), yaw: float = 0.0,
+                     min_radius: float = 0.0, height: float = 1.3) -> None:
+    """KAT-004: asset icons are real renders under the standard thumbnail rig.
+    `obj` is one object or a list (a pair of ears, a pair of shoes). Worn
+    parts are shown on Kato (`context`), framed on the part, from `yaw`
+    degrees round (180 = from behind)."""
+    objs = obj if isinstance(obj, (list, tuple)) else [obj]
+    pts = [o.matrix_world @ Vector(c) for o in objs for c in o.bound_box]
     lo = Vector((min(p.x for p in pts), min(p.y for p in pts), min(p.z for p in pts)))
     hi = Vector((max(p.x for p in pts), max(p.y for p in pts), max(p.z for p in pts)))
     centre = (lo + hi) / 2
-    radius = (hi - lo).length / 2
+    radius = max(min_radius, (hi - lo).length / 2)
     # A brighter studio world so metals (the crown) read on the dark tray.
     made = light_rig(centre, max(0.6, radius), world_strength=0.9, world_colour="#FFF1DC")
-    cam = camera_at(centre, radius * 3.4, radius * 1.3, lens=50)
-    hide_all_but([obj])
+    cam = camera_at(centre, radius * 3.4, radius * height, lens=50)
+    if yaw:
+        turn = Matrix.Rotation(math.radians(yaw), 3, "Z")
+        for o in made + [cam]:
+            o.location = centre + turn @ (o.location - centre)
+            o.rotation_quaternion = turn.to_quaternion() @ o.rotation_quaternion
+    hide_all_but(objs + list(context))
     render(path, res, 48, transparent=True)
     for o in made + [cam]:
         bpy.data.objects.remove(o)
@@ -1429,7 +1445,7 @@ def build_all(out: Path, hero: bool, ao_size: int, ao_samples: int) -> dict:
         },
         "slots": {
             "body": {"required": True, "parts": [{"id": "kato_bean", "name": "Kato", "default_colour": PALETTE["coral"]}]},
-            "hat": {"required": False, "socket": "hat_socket", "parts": []},
+            "hat": {"required": False, "attach": "socket", "socket": "hat_socket", "parts": []},
         },
         "colours": ["#FF6B5A", "#6540C9", "#9D7BFF", "#2DD4BF", "#FFB020", "#FF8EC6", "#7BD88F", "#5BB8FF"],
     }
@@ -1451,6 +1467,8 @@ def build_all(out: Path, hero: bool, ao_size: int, ao_samples: int) -> dict:
         hats_meta.append((part_id, hat, tris))
         hat.hide_render = True
 
+    wear_meta = build_wearables(out, k, rig, manifest)
+
     # Budget checks fail the build, never just warn.
     errors = []
     if kato_tris > BUDGET["kato_triangles"]:
@@ -1462,7 +1480,23 @@ def build_all(out: Path, hero: bool, ao_size: int, ao_samples: int) -> dict:
             errors.append(f"{part_id} has {tris} triangles (budget {BUDGET['hat_triangles']})")
         if kato_tris + tris > BUDGET["worn_triangles"]:
             errors.append(f"Kato wearing {part_id} has {kato_tris + tris} triangles")
-    for o in objs:
+    hat_max = max(t for _, _, t in hats_meta)
+    worst = kato_tris + max(0, hat_max)
+    for slot, spec in manifest["slots"].items():
+        if slot in ("body", "hat"):
+            continue
+        heaviest = max((p.get("triangles", 0) for p in spec["parts"]), default=0)
+        worst += max(0, heaviest - spec.get("replaced_triangles", 0))
+    if worst > BUDGET["worn_triangles"]:
+        errors.append(f"Kato in the heaviest outfit has {worst} triangles (budget {BUDGET['worn_triangles']})")
+    for slot, part_id, _, tris in wear_meta:
+        if tris > BUDGET["slot_triangles"][slot]:
+            errors.append(f"{part_id} has {tris} triangles (slot {slot} allows {BUDGET['slot_triangles'][slot]})")
+    for part_id, _, tris in hats_meta:
+        if tris > BUDGET["slot_triangles"]["hat"]:
+            errors.append(f"{part_id} has {tris} triangles (slot hat allows {BUDGET['slot_triangles']['hat']})")
+    print("worst-case outfit:", worst, "triangles")
+    for o in objs + [o for m in wear_meta for o in m[2]]:
         for v in o.data.vertices:
             if len([g for g in v.groups if g.weight > 0.0]) > BUDGET["influences"]:
                 errors.append(f"{o.name} has a vertex with more than 4 influences")
@@ -1484,6 +1518,50 @@ def build_all(out: Path, hero: bool, ao_size: int, ao_samples: int) -> dict:
         camera_at(Vector((0, 0, 1.25)), 6.4, 1.1, lens=50)
         render(out.parent.parent / "docs/media/kato_hero.png", 1024, 128)
     return manifest
+
+
+def build_wearables(out: Path, k: dict, rig, manifest: dict) -> list:
+    """PR-12b parts (wearables.py): one GLB each, skinned to a copy of the
+    shared rig, a thumbnail, and a manifest slot. Built in the rest pose."""
+    import wearables as W
+    rig.data.pose_position = "REST"
+    bpy.context.view_layer.update()
+    meta = []
+    named = {o.name: o for o in kato_objects(k)}
+    for slot, spec in W.SLOTS.items():
+        entry = {"required": False, "attach": "skinned", "bone": spec["bone"], "parts": []}
+        replaces = spec.get("replaces", [])
+        if replaces:
+            entry["replaces"] = replaces
+            entry["replaced_triangles"] = sum(tri_count(named[n]) for n in replaces)
+        if "builtin" in spec:
+            bid, bname = spec["builtin"]
+            entry["default"] = bid
+            body_rest = [o for o in kato_objects(k)]
+            render_thumbnail([named[n] for n in replaces], out / f"characters/thumbs/{bid}.png",
+                             context=body_rest, **W.THUMB_VIEW[slot])
+            entry["parts"].append({"id": bid, "name": bname, "default_colour": PALETTE["coral"], "builtin": True,
+                                   "recolour": "body", "thumbnail": f"res://assets/characters/thumbs/{bid}.png"})
+        for part_id, (_b, main_col, _accent, label, recolour) in spec["parts"].items():
+            objs, _mats = W.build_part(slot, part_id, k, rig)
+            tris = sum(tri_count(o) for o in objs)
+            export_glb(out / f"characters/parts/{part_id}.glb", objs + [rig], animations=False)
+            # Shown on Kato (his own part for the slot hidden), so a pair of
+            # ears or shoes reads as worn, not as loose pieces.
+            context = [o for o in kato_objects(k) if o.name not in replaces]
+            render_thumbnail(objs, out / f"characters/thumbs/{part_id}.png", context=context, **W.THUMB_VIEW[slot])
+            entry["parts"].append({
+                "id": part_id, "name": label, "default_colour": main_col, "recolour": recolour,
+                "file": f"res://assets/characters/parts/{part_id}.glb",
+                "thumbnail": f"res://assets/characters/thumbs/{part_id}.png",
+                "triangles": tris,
+            })
+            for o in objs:
+                o.hide_render = True
+            meta.append((slot, part_id, objs, tris))
+        manifest["slots"][slot] = entry
+    rig.data.pose_position = "POSE"
+    return meta
 
 
 def build_kato() -> dict:

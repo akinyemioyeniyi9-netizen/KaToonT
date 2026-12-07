@@ -9,7 +9,15 @@
     "worn_triangles": 10000,
     "bones": 64,
     "influences": 4,
-    "texture_px": 1024
+    "texture_px": 1024,
+    "slot_triangles": {
+      "hat": 850,
+      "ears": 600,
+      "eyewear": 310,
+      "neck": 360,
+      "feet": 270,
+      "tail": 240
+    }
   },
   "character": {
     "id": "kato",
@@ -45,6 +53,7 @@
     },
     "hat": {
       "required": false,
+      "attach": "socket",
       "socket": "hat_socket",
       "parts": [
         {
@@ -61,7 +70,7 @@
           "default_colour": "#2DD4BF",
           "file": "res://assets/characters/parts/hat_cap.glb",
           "thumbnail": "res://assets/characters/thumbs/hat_cap.png",
-          "triangles": 956
+          "triangles": 784
         },
         {
           "id": "hat_crown",
@@ -69,7 +78,7 @@
           "default_colour": "#F5B83D",
           "file": "res://assets/characters/parts/hat_crown.glb",
           "thumbnail": "res://assets/characters/thumbs/hat_crown.png",
-          "triangles": 1120
+          "triangles": 840
         },
         {
           "id": "hat_bow",
@@ -77,9 +86,208 @@
           "default_colour": "#BBA5FF",
           "file": "res://assets/characters/parts/hat_bow.glb",
           "thumbnail": "res://assets/characters/thumbs/hat_bow.png",
-          "triangles": 1024
+          "triangles": 596
         }
       ]
+    },
+    "ears": {
+      "required": false,
+      "attach": "skinned",
+      "bone": "ear.L",
+      "parts": [
+        {
+          "id": "ears_kato",
+          "name": "Kato's ears",
+          "default_colour": "#FF6B5A",
+          "builtin": true,
+          "recolour": "body",
+          "thumbnail": "res://assets/characters/thumbs/ears_kato.png"
+        },
+        {
+          "id": "ears_bunny",
+          "name": "Bunny ears",
+          "default_colour": "#FF6B5A",
+          "recolour": "body",
+          "file": "res://assets/characters/parts/ears_bunny.glb",
+          "thumbnail": "res://assets/characters/thumbs/ears_bunny.png",
+          "triangles": 566
+        },
+        {
+          "id": "ears_cat",
+          "name": "Cat ears",
+          "default_colour": "#FF6B5A",
+          "recolour": "body",
+          "file": "res://assets/characters/parts/ears_cat.glb",
+          "thumbnail": "res://assets/characters/thumbs/ears_cat.png",
+          "triangles": 456
+        },
+        {
+          "id": "ears_mouse",
+          "name": "Mouse ears",
+          "default_colour": "#FF6B5A",
+          "recolour": "body",
+          "file": "res://assets/characters/parts/ears_mouse.glb",
+          "thumbnail": "res://assets/characters/thumbs/ears_mouse.png",
+          "triangles": 580
+        },
+        {
+          "id": "ears_puppy",
+          "name": "Puppy ears",
+          "default_colour": "#FF6B5A",
+          "recolour": "body",
+          "file": "res://assets/characters/parts/ears_puppy.glb",
+          "thumbnail": "res://assets/characters/thumbs/ears_puppy.png",
+          "triangles": 308
+        }
+      ],
+      "replaces": [
+        "Kato_Ear.L",
+        "Kato_Ear.R",
+        "Kato_EarInner.L",
+        "Kato_EarInner.R"
+      ],
+      "replaced_triangles": 592,
+      "default": "ears_kato"
+    },
+    "eyewear": {
+      "required": false,
+      "attach": "skinned",
+      "bone": "head",
+      "parts": [
+        {
+          "id": "glasses_round",
+          "name": "Round glasses",
+          "default_colour": "#6540C9",
+          "recolour": "part",
+          "file": "res://assets/characters/parts/glasses_round.glb",
+          "thumbnail": "res://assets/characters/thumbs/glasses_round.png",
+          "triangles": 272
+        },
+        {
+          "id": "glasses_star",
+          "name": "Star shades",
+          "default_colour": "#FFB020",
+          "recolour": "part",
+          "file": "res://assets/characters/parts/glasses_star.glb",
+          "thumbnail": "res://assets/characters/thumbs/glasses_star.png",
+          "triangles": 236
+        },
+        {
+          "id": "glasses_heart",
+          "name": "Heart shades",
+          "default_colour": "#FF8EC6",
+          "recolour": "part",
+          "file": "res://assets/characters/parts/glasses_heart.glb",
+          "thumbnail": "res://assets/characters/thumbs/glasses_heart.png",
+          "triangles": 308
+        }
+      ]
+    },
+    "neck": {
+      "required": false,
+      "attach": "skinned",
+      "bone": "chest",
+      "parts": [
+        {
+          "id": "scarf_knit",
+          "name": "Scarf",
+          "default_colour": "#2DD4BF",
+          "recolour": "part",
+          "file": "res://assets/characters/parts/scarf_knit.glb",
+          "thumbnail": "res://assets/characters/thumbs/scarf_knit.png",
+          "triangles": 344
+        },
+        {
+          "id": "bowtie",
+          "name": "Bow tie",
+          "default_colour": "#6540C9",
+          "recolour": "part",
+          "file": "res://assets/characters/parts/bowtie.glb",
+          "thumbnail": "res://assets/characters/thumbs/bowtie.png",
+          "triangles": 264
+        },
+        {
+          "id": "medal_star",
+          "name": "Star medal",
+          "default_colour": "#6540C9",
+          "recolour": "part",
+          "file": "res://assets/characters/parts/medal_star.glb",
+          "thumbnail": "res://assets/characters/thumbs/medal_star.png",
+          "triangles": 264
+        }
+      ]
+    },
+    "feet": {
+      "required": false,
+      "attach": "skinned",
+      "bone": "foot.L",
+      "parts": [
+        {
+          "id": "shoes_trainers",
+          "name": "Trainers",
+          "default_colour": "#6540C9",
+          "recolour": "part",
+          "file": "res://assets/characters/parts/shoes_trainers.glb",
+          "thumbnail": "res://assets/characters/thumbs/shoes_trainers.png",
+          "triangles": 256
+        },
+        {
+          "id": "shoes_wellies",
+          "name": "Wellies",
+          "default_colour": "#FFB020",
+          "recolour": "part",
+          "file": "res://assets/characters/parts/shoes_wellies.glb",
+          "thumbnail": "res://assets/characters/thumbs/shoes_wellies.png",
+          "triangles": 260
+        }
+      ]
+    },
+    "tail": {
+      "required": false,
+      "attach": "skinned",
+      "bone": "tail",
+      "parts": [
+        {
+          "id": "tail_kato",
+          "name": "Kato's tail",
+          "default_colour": "#FF6B5A",
+          "builtin": true,
+          "recolour": "body",
+          "thumbnail": "res://assets/characters/thumbs/tail_kato.png"
+        },
+        {
+          "id": "tail_fox",
+          "name": "Fox tail",
+          "default_colour": "#FF6B5A",
+          "recolour": "body",
+          "file": "res://assets/characters/parts/tail_fox.glb",
+          "thumbnail": "res://assets/characters/thumbs/tail_fox.png",
+          "triangles": 230
+        },
+        {
+          "id": "tail_cat",
+          "name": "Cat tail",
+          "default_colour": "#FF6B5A",
+          "recolour": "body",
+          "file": "res://assets/characters/parts/tail_cat.glb",
+          "thumbnail": "res://assets/characters/thumbs/tail_cat.png",
+          "triangles": 196
+        },
+        {
+          "id": "tail_dragon",
+          "name": "Dragon tail",
+          "default_colour": "#6540C9",
+          "recolour": "part",
+          "file": "res://assets/characters/parts/tail_dragon.glb",
+          "thumbnail": "res://assets/characters/thumbs/tail_dragon.png",
+          "triangles": 195
+        }
+      ],
+      "replaces": [
+        "Kato_Tail"
+      ],
+      "replaced_triangles": 168,
+      "default": "tail_kato"
     }
   },
   "colours": [

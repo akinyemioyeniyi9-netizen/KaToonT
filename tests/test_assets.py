@@ -39,6 +39,37 @@ class GlbBudgets(unittest.TestCase):
         self.assertEqual([p["id"] for p in m["slots"]["hat"]["parts"]],
                          ["hat_clapper", "hat_cap", "hat_crown", "hat_bow"])
 
+    def test_wearable_slots_from_pr_12b(self):
+        m = json.loads((ASSETS / "characters/manifest.json").read_text())
+        for slot in ("ears", "eyewear", "neck", "feet", "tail"):
+            spec = m["slots"][slot]
+            self.assertEqual(spec["attach"], "skinned", slot)
+            made = [p for p in spec["parts"] if not p.get("builtin")]
+            self.assertGreaterEqual(len(made), 2, slot)
+            for p in made:
+                self.assertIn(p["recolour"], ("part", "body"))
+                self.assertTrue((ASSETS / p["file"].removeprefix("res://assets/")).exists(), p["id"])
+        for slot in ("ears", "tail"):
+            spec = m["slots"][slot]
+            ids = [p["id"] for p in spec["parts"]]
+            self.assertEqual(ids[0], spec["default"])
+            self.assertTrue(spec["parts"][0]["builtin"])
+
+    def test_audit_catches_a_slot_hiding_a_node_kato_lacks(self):
+        import shutil
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            dst = Path(tmp) / "assets"
+            shutil.copytree(ASSETS / "characters", dst / "characters")
+            mf = dst / "characters/manifest.json"
+            m = json.loads(mf.read_text())
+            m["slots"]["ears"]["replaces"].append("Kato_Ear.X")
+            m["budgets"]["slot_triangles"]["neck"] = 10
+            mf.write_text(json.dumps(m))
+            errors = "\n".join(audit.audit(dst))
+            self.assertIn("Kato_Ear.X", errors)
+            self.assertIn("slot neck", errors)
+
     def test_thumbnails_are_256_png(self):
         for png in (ASSETS / "characters/thumbs").glob("*.png"):
             head = png.read_bytes()[:24]
