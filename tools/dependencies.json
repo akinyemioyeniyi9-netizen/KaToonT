@@ -42,6 +42,41 @@
       "license": "GPL-3.0-or-later",
       "shipped": false,
       "source": "https://pypi.org/project/bpy/5.2.5/"
+    },
+    {
+      "name": "fontTools",
+      "version": "4.69.1",
+      "license": "MIT",
+      "shipped": false,
+      "source": "https://pypi.org/project/fonttools/4.69.1/"
+    },
+    {
+      "name": "Shapely",
+      "version": "2.2.0",
+      "license": "BSD-3-Clause",
+      "shipped": false,
+      "source": "https://pypi.org/project/shapely/2.2.0/"
+    },
+    {
+      "name": "CairoSVG",
+      "version": "2.9.1",
+      "license": "LGPL-3.0-or-later",
+      "shipped": false,
+      "source": "https://pypi.org/project/CairoSVG/2.9.1/"
+    },
+    {
+      "name": "Pillow",
+      "version": "13.0.0",
+      "license": "MIT-CMU",
+      "shipped": false,
+      "source": "https://pypi.org/project/pillow/13.0.0/"
+    },
+    {
+      "name": "FFmpeg",
+      "version": "system package",
+      "license": "LGPL-2.1-or-later",
+      "shipped": false,
+      "source": "https://ffmpeg.org/"
     }
   ]
 }
