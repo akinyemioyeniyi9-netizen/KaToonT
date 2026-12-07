@@ -51,6 +51,16 @@ SLOT_TRIANGLES = {
 }
 
 
+# Thumbnail framing per slot (on Kato): degrees round and the smallest radius.
+THUMB_VIEW = {
+    "ears": {"yaw": 0.0, "min_radius": 0.70, "height": 0.9},
+    "eyewear": {"yaw": 0.0, "min_radius": 0.45},
+    "neck": {"yaw": 0.0, "min_radius": 0.55},
+    "feet": {"yaw": 20.0, "min_radius": 0.30, "height": 1.1},
+    "tail": {"yaw": 95.0, "min_radius": 0.62, "height": 0.4},
+}
+
+
 # --------------------------------------------------------------------------- #
 # Materials: names are exact (no .001 suffix), because the app matches them
 # --------------------------------------------------------------------------- #
@@ -372,11 +382,14 @@ def build_tail(kind: str, body, rig, mats) -> list:
                      root + n * 0.52 + UP * 0.98 + Vector((0.20, 0, 0)), 12)
         radii = [0.06 + 0.13 * math.sin(math.pi * min(1.0, (i / 11) ** 0.8)) ** 0.7 for i in range(12)]
         radii[-1] = 0.05
-        body_part = sweep("tail_fox_brush", pts[:9], radii[:9], 10, cap_end=False, up_hint=Vector((1, 0, 0)),
-                          mat=mats["plush"])
-        tip = sweep("tail_fox_tip", pts[8:], radii[8:], 10, cap_end=True, tip=1.3, up_hint=Vector((1, 0, 0)),
-                    mat=mats["felt"])
-        objs = [body_part, tip]
+        # One seamless tube; the last three bands and the point are cream felt.
+        brush = sweep("tail_fox", pts, radii, 10, cap_end=True, tip=1.3, up_hint=Vector((1, 0, 0)),
+                      mat=mats["plush"])
+        brush.data.materials.append(mats["felt"])
+        for poly in brush.data.polygons:
+            if poly.index >= 10 * 8:
+                poly.material_index = 1
+        objs = [brush]
     elif kind == "cat":
         # A long slim tail that rises behind him and curls at the tip.
         pts = _curve(root, root + n * 0.45 + UP * 0.05, root + n * 0.30 + UP * 0.95 + Vector((-0.10, 0, 0)),

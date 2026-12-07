@@ -1180,19 +1180,27 @@ def hide_all_but(keep) -> None:
             o.hide_render = o not in keep
 
 
-def render_thumbnail(obj, path: Path, res: int = 256) -> None:
+def render_thumbnail(obj, path: Path, res: int = 256, context=(), yaw: float = 0.0,
+                     min_radius: float = 0.0, height: float = 1.3) -> None:
     """KAT-004: asset icons are real renders under the standard thumbnail rig.
-    `obj` is one object or a list (a pair of ears, a pair of shoes)."""
+    `obj` is one object or a list (a pair of ears, a pair of shoes). Worn
+    parts are shown on Kato (`context`), framed on the part, from `yaw`
+    degrees round (180 = from behind)."""
     objs = obj if isinstance(obj, (list, tuple)) else [obj]
     pts = [o.matrix_world @ Vector(c) for o in objs for c in o.bound_box]
     lo = Vector((min(p.x for p in pts), min(p.y for p in pts), min(p.z for p in pts)))
     hi = Vector((max(p.x for p in pts), max(p.y for p in pts), max(p.z for p in pts)))
     centre = (lo + hi) / 2
-    radius = (hi - lo).length / 2
+    radius = max(min_radius, (hi - lo).length / 2)
     # A brighter studio world so metals (the crown) read on the dark tray.
     made = light_rig(centre, max(0.6, radius), world_strength=0.9, world_colour="#FFF1DC")
-    cam = camera_at(centre, radius * 3.4, radius * 1.3, lens=50)
-    hide_all_but(objs)
+    cam = camera_at(centre, radius * 3.4, radius * height, lens=50)
+    if yaw:
+        turn = Matrix.Rotation(math.radians(yaw), 3, "Z")
+        for o in made + [cam]:
+            o.location = centre + turn @ (o.location - centre)
+            o.rotation_quaternion = turn.to_quaternion() @ o.rotation_quaternion
+    hide_all_but(objs + list(context))
     render(path, res, 48, transparent=True)
     for o in made + [cam]:
         bpy.data.objects.remove(o)
@@ -1320,14 +1328,19 @@ def build_wearables(out: Path, k: dict, rig, manifest: dict) -> list:
         if "builtin" in spec:
             bid, bname = spec["builtin"]
             entry["default"] = bid
-            render_thumbnail([named[n] for n in replaces], out / f"characters/thumbs/{bid}.png")
+            body_rest = [o for o in kato_objects(k)]
+            render_thumbnail([named[n] for n in replaces], out / f"characters/thumbs/{bid}.png",
+                             context=body_rest, **W.THUMB_VIEW[slot])
             entry["parts"].append({"id": bid, "name": bname, "default_colour": PALETTE["coral"], "builtin": True,
                                    "recolour": "body", "thumbnail": f"res://assets/characters/thumbs/{bid}.png"})
         for part_id, (_b, main_col, _accent, label, recolour) in spec["parts"].items():
             objs, _mats = W.build_part(slot, part_id, k, rig)
             tris = sum(tri_count(o) for o in objs)
             export_glb(out / f"characters/parts/{part_id}.glb", objs + [rig], animations=False)
-            render_thumbnail(objs, out / f"characters/thumbs/{part_id}.png")
+            # Shown on Kato (his own part for the slot hidden), so a pair of
+            # ears or shoes reads as worn, not as loose pieces.
+            context = [o for o in kato_objects(k) if o.name not in replaces]
+            render_thumbnail(objs, out / f"characters/thumbs/{part_id}.png", context=context, **W.THUMB_VIEW[slot])
             entry["parts"].append({
                 "id": part_id, "name": label, "default_colour": main_col, "recolour": recolour,
                 "file": f"res://assets/characters/parts/{part_id}.glb",

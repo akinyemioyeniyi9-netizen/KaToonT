@@ -30,6 +30,8 @@ var _plush: Array[ShaderMaterial] = []  ## every material tinted by body colour
 var _slot_roots: Dictionary = {}  ## slot -> Node3D at the slot's socket
 var _slot_parts: Dictionary = {}  ## slot -> part id showing ('' when empty)
 var _slot_main: Dictionary = {}  ## slot -> Array of tinted materials
+var _slot_plush: Dictionary = {}  ## slot -> body-tinted materials a worn part added
+var _skinned: Dictionary = {}  ## slot -> true when its parts bind to Kato's skeleton
 var _squash: Spring = Spring.from_token(&"spring.bounce", 1.0)
 var _pulse: Spring = Spring.from_token(&"spring.bounce", 1.0)
 
@@ -62,7 +64,7 @@ func _ready() -> void:
 
 # ------------------------------------------------------------- materials --
 
-func _plush_material(source: BaseMaterial3D, with_shells: bool, density: float) -> ShaderMaterial:
+func _plush_material(source: BaseMaterial3D, with_shells: bool, density: float, body_tint := true) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = PLUSH_SHADER
 	m.resource_name = source.resource_name
@@ -71,7 +73,8 @@ func _plush_material(source: BaseMaterial3D, with_shells: bool, density: float) 
 		m.set_shader_parameter(&"ao_map", ao)
 		m.set_shader_parameter(&"ao_strength", 1.0)
 	m.set_shader_parameter(&"fuzz_scale", density * 0.8)
-	_plush.append(m)
+	if body_tint:
+		_plush.append(m)
 	var prev: Material = m
 	if with_shells:
 		for i in shells:
@@ -83,7 +86,8 @@ func _plush_material(source: BaseMaterial3D, with_shells: bool, density: float) 
 			if ao != null:
 				s.set_shader_parameter(&"ao_map", ao)
 				s.set_shader_parameter(&"ao_strength", 1.0)
-			_plush.append(s)
+			if body_tint:
+				_plush.append(s)
 			prev.next_pass = s
 			prev = s
 	return m
@@ -102,6 +106,33 @@ static func _candy(colour: Color, roughness: float = 0.3) -> StandardMaterial3D:
 	return m
 
 
+## The KaToonT material for a glTF material, by name. Kato's own names
+## (kato_*) behave the same on Kato and on worn parts (ears, tails).
+func _kato_material(src: BaseMaterial3D, mi: MeshInstance3D) -> Material:
+	match src.resource_name:
+		"kato_plush":
+			return _plush_material(src, true, 1400.0)
+		"kato_plush_soft":
+			return _plush_material(src, not mi.name.begins_with("Kato_Lid"), 420.0)
+		"kato_felt", "kato_inner_ear", "kato_blush":
+			# Fixed colours (cream belly, pink ear pads, blush): not body-tinted.
+			var felt := _plush_material(src, false, 500.0, false)
+			felt.set_shader_parameter(&"albedo", src.albedo_color)
+			felt.set_shader_parameter(&"sheen_color", src.albedo_color.lightened(0.5))
+			return felt
+		"kato_eye":
+			var eye := src.duplicate() as StandardMaterial3D
+			eye.roughness = 0.04
+			eye.metallic_specular = 0.7
+			eye.clearcoat_enabled = true
+			eye.clearcoat = 1.0
+			eye.clearcoat_roughness = 0.02
+			return eye
+		"kato_accent", "kato_mouth":
+			return _candy(src.albedo_color, 0.4)
+	return null
+
+
 func _apply_materials() -> void:
 	for mi: MeshInstance3D in _model.find_children("*", "MeshInstance3D", true, false):
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
@@ -109,27 +140,7 @@ func _apply_materials() -> void:
 			var src := mi.mesh.surface_get_material(s) as BaseMaterial3D
 			if src == null:
 				continue
-			var mat: Material = null
-			match src.resource_name:
-				"kato_plush":
-					mat = _plush_material(src, true, 1400.0)
-				"kato_plush_soft":
-					var fur := not mi.name.begins_with("Kato_Lid")
-					mat = _plush_material(src, fur, 420.0)
-				"kato_felt", "kato_inner_ear", "kato_blush":
-					var felt := _plush_material(src, false, 500.0)
-					felt.set_shader_parameter(&"albedo", src.albedo_color)
-					mat = felt
-				"kato_eye":
-					var eye := src.duplicate() as StandardMaterial3D
-					eye.roughness = 0.04
-					eye.metallic_specular = 0.7
-					eye.clearcoat_enabled = true
-					eye.clearcoat = 1.0
-					eye.clearcoat_roughness = 0.02
-					mat = eye
-				"kato_accent", "kato_mouth":
-					mat = _candy(src.albedo_color, 0.4)
+			var mat := _kato_material(src, mi)
 			if mat != null:
 				mi.set_surface_override_material(s, mat)
 	set_body_colour(body_colour)
@@ -185,6 +196,18 @@ func _attach_socket() -> void:
 		_slot_roots[slot] = root
 		_slot_parts[slot] = ""
 		_slot_main[slot] = []
+	# Skinned slots (ears, eyewear, neck, feet, tail): the part's meshes are
+	# bound to Kato's own skeleton, so they follow every clip and squash.
+	for slot: String in catalog.slot_names():
+		if _slot_roots.has(slot) or catalog.slot_info(slot).get("attach", "") != "skinned":
+			continue
+		var holder := Node3D.new()
+		holder.name = slot.capitalize() + "Part"
+		skeleton.add_child(holder)
+		_slot_roots[slot] = holder
+		_slot_parts[slot] = ""
+		_slot_main[slot] = []
+		_skinned[slot] = true
 	hat_root = _slot_roots["hat"]
 
 
@@ -208,7 +231,10 @@ func slot_root(slot: String) -> Node3D:
 
 
 ## Shows `part_id` (or nothing for "") in `slot`, tinted `colour`. Materials
-## named "*_candy" take the tint, "*_gold" and "*_gem" keep their own look.
+## named "*_candy" and "wear_knit" take the tint, "*_gold", "*_gem" and the
+## other wear_* materials keep their own look, and Kato's own material names
+## (ears, tails) follow the body colour. A built-in part (Kato's own ears or
+## tail) shows Kato's nodes; any other part in that slot hides them.
 func set_slot_part(slot: String, part_id: String, colour: Color = Color.WHITE) -> void:
 	if not _slot_roots.has(slot):
 		return
@@ -219,41 +245,81 @@ func set_slot_part(slot: String, part_id: String, colour: Color = Color.WHITE) -
 	for c in root.get_children():
 		root.remove_child(c)
 		c.queue_free()
+	for m: ShaderMaterial in _slot_plush.get(slot, []):
+		_plush.erase(m)
+	_slot_plush[slot] = []
 	var main: Array = []
 	_slot_main[slot] = main
 	_slot_parts[slot] = part_id
-	if part_id == "":
-		return
-	var spec := catalog.part(slot, part_id)
-	if spec.is_empty():
+	var spec := catalog.part(slot, part_id) if part_id != "" else {}
+	if part_id != "" and spec.is_empty():
 		_slot_parts[slot] = ""
+	_show_builtins(slot, spec.is_empty() or spec.get("builtin", false))
+	if spec.is_empty() or not spec.has("file"):
 		return
 	var node: Node3D = (load(spec["file"]) as PackedScene).instantiate()
 	node.name = part_id
-	root.add_child(node)
-	for mi: MeshInstance3D in node.find_children("*", "MeshInstance3D", true, false):
+	var meshes: Array[Node] = node.find_children("*", "MeshInstance3D", true, false)
+	if _skinned.has(slot):
+		# Move the meshes onto Kato's skeleton; their skins bind by bone name.
+		for mi: MeshInstance3D in meshes:
+			mi.get_parent().remove_child(mi)
+			mi.owner = null
+			root.add_child(mi)
+			mi.transform = Transform3D.IDENTITY
+			mi.skeleton = mi.get_path_to(skeleton)
+		node.free()
+	else:
+		root.add_child(node)
+	var plush_before := _plush.size()
+	for mi: MeshInstance3D in meshes:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		for s in mi.mesh.get_surface_count():
 			var src := mi.mesh.surface_get_material(s) as BaseMaterial3D
 			if src == null:
 				continue
-			var m: StandardMaterial3D
 			var mat_name := src.resource_name
-			if mat_name.ends_with("_gold"):
-				m = _candy(src.albedo_color, 0.25)
-				m.metallic = 1.0
-			elif mat_name.ends_with("_gem"):
-				m = _candy(src.albedo_color, 0.06)
-			else:
-				m = _candy(src.albedo_color, 0.3)
-			if mat_name.ends_with("_candy"):
-				main.append(m)
+			var m: Material = _kato_material(src, mi) if mat_name.begins_with("kato_") else null
+			if m == null:
+				m = _part_material(src)
+				if mat_name.ends_with("_candy") or mat_name == "wear_knit":
+					main.append(m)
 			mi.set_surface_override_material(s, m)
+	_slot_plush[slot] = _plush.slice(plush_before)
+	set_body_colour(body_colour)
 	_tint_slot(slot, colour)
+
+
+func _part_material(src: BaseMaterial3D) -> Material:
+	var mat_name := src.resource_name
+	if mat_name == "wear_knit":
+		# Knitted wool: the plush felt without fur, in the part's colour.
+		return _plush_material(src, false, 900.0, false)
+	var m: StandardMaterial3D
+	if mat_name.ends_with("_gold"):
+		m = _candy(src.albedo_color, 0.25)
+		m.metallic = 1.0
+	elif mat_name.ends_with("_gem") or mat_name == "wear_lens":
+		m = _candy(src.albedo_color, 0.05)
+	elif mat_name == "wear_paper":
+		m = _candy(src.albedo_color, 0.45)
+	else:
+		m = _candy(src.albedo_color, 0.3)
+	return m
+
+
+## Shows or hides the Kato nodes that `slot` replaces (his own ears or tail).
+func _show_builtins(slot: String, visible_now: bool) -> void:
+	for n: String in catalog.slot_info(slot).get("replaces", []):
+		var node := _model.find_child(n.validate_node_name(), true, false) as Node3D
+		if node != null:
+			node.visible = visible_now
 
 
 ## Size and turn of the part in `slot` (the permitted transforms, KAT-F01).
 func _apply_transform(slot: String, scale_pct: int, yaw_deg: int) -> void:
+	if _skinned.has(slot):
+		return  # fitted to Kato's shape: no size or turn
 	var root: Node3D = _slot_roots[slot]
 	if not root.has_meta(&"base_basis"):
 		root.set_meta(&"base_basis", root.basis)
@@ -262,8 +328,12 @@ func _apply_transform(slot: String, scale_pct: int, yaw_deg: int) -> void:
 
 
 func _tint_slot(slot: String, colour: Color) -> void:
-	for m: StandardMaterial3D in _slot_main.get(slot, []):
-		m.albedo_color = colour
+	for m: Material in _slot_main.get(slot, []):
+		if m is StandardMaterial3D:
+			(m as StandardMaterial3D).albedo_color = colour
+		elif m is ShaderMaterial:
+			(m as ShaderMaterial).set_shader_parameter(&"albedo", colour)
+			(m as ShaderMaterial).set_shader_parameter(&"sheen_color", colour.lightened(0.55))
 
 
 ## Applies a Character from the project: body colour and every slot's part.
