@@ -24,6 +24,7 @@ func _ready() -> void:
 	label.add_theme_color_override(&"font_color", Tokens.COLOR_BRAND_PAPER)
 	if BrandFonts.display() != null:
 		label.add_theme_font_override(&"font", BrandFonts.display())
+	_add_device_checks(proof)
 	if OS.is_debug_build() and FileAccess.file_exists(BENCH_FLAG):
 		_start_device_bench(proof)
 	if play_launch_identity:
@@ -42,3 +43,21 @@ func _start_device_bench(proof: AssemblyProof) -> void:
 			f.store_string(JSON.stringify(report))
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(BENCH_FLAG)))
 	runner.start()
+
+
+## Phase 0: a small button opens the device checks (export proof, benchmark).
+func _add_device_checks(proof: AssemblyProof) -> void:
+	var open := KuiButton.new()
+	open.style = KuiButton.Style.SECONDARY
+	open.text = "Checks"
+	open.accessibility_name = "Device checks"
+	open.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	open.offset_left = -96
+	open.offset_top = Tokens.SPACE_4
+	open.offset_right = -Tokens.SPACE_4
+	add_child(open)
+	open.pressed.connect(func() -> void:
+		var panel := DeviceChecks.new()
+		panel.proof = proof
+		panel.closed.connect(panel.queue_free)
+		add_child(panel))
