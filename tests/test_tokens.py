@@ -42,6 +42,11 @@ class HardCodedColourTest(unittest.TestCase):
         for bad in ('var c = Color(1, 0, 0)', 'Color8(1,2,3)', 'Color.html("#fff")', 'x = "#6540C9"'):
             self.assertTrue(ct.HARD_CODED.search(bad), bad)
 
+    def test_data_colour_exemption_is_narrow(self) -> None:
+        self.assertTrue(ct.DATA_COLOUR.search("\treturn Color.html(hex)  # data-colour"))
+        self.assertFalse(ct.DATA_COLOUR.search('\treturn Color.html("#FF0000")  # data-colour'))
+        self.assertFalse(ct.DATA_COLOUR.search("\treturn Color.html(hex)"))
+
     def test_repository_has_none(self) -> None:
         errors: list[str] = []
         ct.check_hard_coded(errors)

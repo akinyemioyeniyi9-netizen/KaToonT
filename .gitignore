@@ -53,6 +53,7 @@ xcuserdata/
 __pycache__/
 *.py[cod]
 .venv/
+.venv-blender/
 .pytest_cache/
 
 # ---- Editors and OS ----

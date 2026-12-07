@@ -1,0 +1,302 @@
+class_name KatoView
+extends Node3D
+## Kato on the stage: a projection of a domain Character (ADR-004), never
+## saved itself. Loads the pipeline GLB, swaps its glTF materials for the
+## KaToonT plush, eye and candy materials, adds shell fur, attaches hats to
+## the hat socket and plays the behaviour clips. Everything Kato-specific is
+## read from the manifest, so a replacement character drops in the same way.
+
+signal behaviour_finished(name: StringName)
+
+const PLUSH_SHADER := preload("res://src/stage/plush.gdshader")
+const SHELL_SHADER := preload("res://src/stage/plush_shell.gdshader")
+const BODY_MESH := &"Kato_Body"
+## Fur shells per device tier (KAT-003 s5.1): Tier A 8, Tier B 4, distant 0.
+const SHELLS_TIER_A := 8
+const SHELLS_TIER_B := 4
+
+var catalog: PartCatalog
+var skeleton: Skeleton3D
+var anim: AnimationPlayer
+var face: KatoFace
+var voice: AudioStreamPlayer3D
+var hat_root: Node3D  ## follows the hat socket; the hat part is its child
+var hat_id := ""
+var body_colour := Tokens.COLOR_BRAND_CORAL
+var shells := SHELLS_TIER_A
+
+var _model: Node3D
+var _plush: Array[ShaderMaterial] = []  ## every material tinted by body colour
+var _hat_main: Array[BaseMaterial3D] = []
+var _hat_cache: Dictionary = {}
+var _squash: Spring = Spring.from_token(&"spring.bounce", 1.0)
+var _pulse: Spring = Spring.from_token(&"spring.bounce", 1.0)
+
+
+func _init(p_catalog: PartCatalog = null, p_shells: int = SHELLS_TIER_A) -> void:
+	catalog = p_catalog if p_catalog != null else PartCatalog.load_default()
+	shells = p_shells
+
+
+func _ready() -> void:
+	var path: String = catalog.character.get("file", "res://assets/characters/kato/kato.glb")
+	_model = (load(path) as PackedScene).instantiate()
+	add_child(_model)
+	skeleton = _model.find_child("Skeleton3D", true, false)
+	anim = _model.find_child("AnimationPlayer", true, false)
+	_apply_materials()
+	face = KatoFace.new()
+	face.name = "KatoFace"
+	skeleton.add_child(face)
+	voice = Sfx.make_stage_voice()
+	voice.name = "Voice"
+	add_child(voice)
+	voice.position = Vector3(0, 1.4, 0)
+	_attach_socket()
+	if anim.has_animation(&"idle"):
+		anim.get_animation(&"idle").loop_mode = Animation.LOOP_LINEAR
+	anim.animation_finished.connect(_on_clip_finished)
+	start_idle()
+
+
+# ------------------------------------------------------------- materials --
+
+func _plush_material(source: BaseMaterial3D, with_shells: bool, density: float) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = PLUSH_SHADER
+	m.resource_name = source.resource_name
+	var ao: Texture2D = source.ao_texture
+	if ao != null:
+		m.set_shader_parameter(&"ao_map", ao)
+		m.set_shader_parameter(&"ao_strength", 1.0)
+	m.set_shader_parameter(&"fuzz_scale", density * 0.8)
+	_plush.append(m)
+	var prev: Material = m
+	if with_shells:
+		for i in shells:
+			var s := ShaderMaterial.new()
+			s.shader = SHELL_SHADER
+			s.resource_name = "%s_shell%d" % [source.resource_name, i]
+			s.set_shader_parameter(&"shell_t", float(i + 1) / shells)
+			s.set_shader_parameter(&"density", density)
+			if ao != null:
+				s.set_shader_parameter(&"ao_map", ao)
+				s.set_shader_parameter(&"ao_strength", 1.0)
+			_plush.append(s)
+			prev.next_pass = s
+			prev = s
+	return m
+
+
+static func _candy(colour: Color, roughness: float = 0.3) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = colour
+	m.roughness = roughness
+	m.clearcoat_enabled = true
+	m.clearcoat = 1.0
+	m.clearcoat_roughness = 0.06
+	m.rim_enabled = true
+	m.rim = 0.25
+	m.rim_tint = 0.6
+	return m
+
+
+func _apply_materials() -> void:
+	for mi: MeshInstance3D in _model.find_children("*", "MeshInstance3D", true, false):
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		for s in mi.mesh.get_surface_count():
+			var src := mi.mesh.surface_get_material(s) as BaseMaterial3D
+			if src == null:
+				continue
+			var mat: Material = null
+			match src.resource_name:
+				"kato_plush":
+					mat = _plush_material(src, true, 1400.0)
+				"kato_plush_soft":
+					var fur := not mi.name.begins_with("Kato_Lid")
+					mat = _plush_material(src, fur, 420.0)
+				"kato_felt", "kato_inner_ear", "kato_blush":
+					var felt := _plush_material(src, false, 500.0)
+					felt.set_shader_parameter(&"albedo", src.albedo_color)
+					mat = felt
+				"kato_eye":
+					var eye := src.duplicate() as StandardMaterial3D
+					eye.roughness = 0.04
+					eye.metallic_specular = 0.7
+					eye.clearcoat_enabled = true
+					eye.clearcoat = 1.0
+					eye.clearcoat_roughness = 0.02
+					mat = eye
+				"kato_accent", "kato_mouth":
+					mat = _candy(src.albedo_color, 0.4)
+			if mat != null:
+				mi.set_surface_override_material(s, mat)
+	set_body_colour(body_colour)
+
+
+func set_body_colour(c: Color) -> void:
+	body_colour = c
+	for m in _plush:
+		m.set_shader_parameter(&"albedo", c)
+		m.set_shader_parameter(&"sheen_color", c.lightened(0.55))
+
+
+func set_rim_colour(c: Color) -> void:
+	for mi: MeshInstance3D in _model.find_children("*", "MeshInstance3D", true, false):
+		for s in mi.get_surface_override_material_count():
+			var m := mi.get_surface_override_material(s)
+			while m is ShaderMaterial:
+				(m as ShaderMaterial).set_shader_parameter(&"rim_color", c)
+				m = m.next_pass
+
+
+func triangle_count() -> int:
+	var total := 0
+	for mi: MeshInstance3D in _model.find_children("*", "MeshInstance3D", true, false):
+		for s in mi.mesh.get_surface_count():
+			var arrays := mi.mesh.surface_get_arrays(s)
+			var idx: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+			total += idx.size() / 3 if idx.size() > 0 else (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
+	return total
+
+
+# ------------------------------------------------------------------- hats --
+
+func _attach_socket() -> void:
+	var socket_name: String = catalog.character.get("sockets", {}).get("hat", "hat_socket")
+	var att := BoneAttachment3D.new()
+	att.name = "HatSocket"
+	att.bone_name = socket_name
+	skeleton.add_child(att)
+	hat_root = Node3D.new()
+	hat_root.name = "Hat"
+	att.add_child(hat_root)
+	# Hats are modelled upright; the socket's rest pose carries the tilt.
+	var idx := skeleton.find_bone(socket_name)
+	var rest := skeleton.get_bone_global_rest(idx).basis.orthonormalized()
+	var bone_up := rest.y  # bone points along its local Y
+	var tilt := Basis(Quaternion(Vector3.UP, bone_up.normalized()))
+	hat_root.basis = rest.inverse() * tilt
+
+
+func hat_socket_position() -> Vector3:
+	return hat_root.global_position
+
+
+## Shows `part_id` (or nothing for "") in `colour`. Pure projection.
+func set_hat(part_id: String, colour: Color = Color.WHITE) -> void:
+	if part_id == hat_id:
+		_tint_hat(colour)
+		return
+	for c in hat_root.get_children():
+		hat_root.remove_child(c)
+		c.queue_free()
+	_hat_main.clear()
+	hat_id = part_id
+	if part_id == "":
+		return
+	var spec := catalog.part("hat", part_id)
+	if spec.is_empty():
+		return
+	var hat: Node3D = (load(spec["file"]) as PackedScene).instantiate()
+	hat.name = part_id
+	hat_root.add_child(hat)
+	for mi: MeshInstance3D in hat.find_children("*", "MeshInstance3D", true, false):
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		for s in mi.mesh.get_surface_count():
+			var src := mi.mesh.surface_get_material(s) as BaseMaterial3D
+			if src == null:
+				continue
+			var m: StandardMaterial3D
+			match src.resource_name:
+				"hat_gold":
+					m = _candy(src.albedo_color, 0.25)
+					m.metallic = 1.0
+				"hat_gem":
+					m = _candy(src.albedo_color, 0.06)
+				_:
+					m = _candy(src.albedo_color, 0.3)
+			if src.resource_name == "hat_candy":
+				_hat_main.append(m)
+			mi.set_surface_override_material(s, m)
+	_tint_hat(colour)
+
+
+func _tint_hat(colour: Color) -> void:
+	for m in _hat_main:
+		m.albedo_color = colour
+
+
+## Applies a Character from the project (body colour and hat).
+func apply_character(c: Character) -> void:
+	var hat := ""
+	var hat_colour := Color.WHITE
+	for p: Dictionary in c.parts:
+		match p["slot"]:
+			"body":
+				set_body_colour(PartCatalog.colour_of(p["colour"]))
+			"hat":
+				hat = p["part_id"]
+				hat_colour = PartCatalog.colour_of(p["colour"])
+	set_hat(hat, hat_colour)
+
+
+# ------------------------------------------------------------- behaviours --
+
+func start_idle() -> void:
+	if BrandSettings.reduced_motion:
+		anim.stop()
+		skeleton.reset_bone_poses()
+		return
+	anim.play(&"idle", 0.25)
+
+
+## kato.react: tapped. Reduced motion: a small scale pulse instead.
+func react() -> void:
+	_play(&"react")
+
+
+## kato.land: something landed on Kato (a hat), or Kato landed.
+func land() -> void:
+	_play(&"land")
+
+
+func wave() -> void:
+	_play(&"wave")
+
+
+func _play(clip: StringName) -> void:
+	if BrandSettings.reduced_motion:
+		_pulse.snap_to(1.0)
+		_pulse.velocity = 1.2
+		set_process(true)
+		behaviour_finished.emit.call_deferred(clip)
+		return
+	anim.play(clip, 0.08)
+
+
+## Squash the hat as it lands (fx.land on the part itself).
+func squash_hat() -> void:
+	if BrandSettings.reduced_motion:
+		return
+	_squash.snap_to(0.78)
+	_squash.target = 1.0
+	set_process(true)
+
+
+func _on_clip_finished(clip: StringName) -> void:
+	if clip != &"idle":
+		behaviour_finished.emit(clip)
+		start_idle()
+
+
+func _process(delta: float) -> void:
+	var s := _squash.step(delta)
+	hat_root.scale = Vector3(1.0 / sqrt(maxf(0.3, s)), s, 1.0 / sqrt(maxf(0.3, s)))
+	_pulse.target = 1.0
+	var p := _pulse.step(delta)
+	_model.scale = Vector3.ONE * clampf(p, 0.96, 1.04)
+	if _squash.is_settled() and _pulse.is_settled():
+		hat_root.scale = Vector3.ONE
+		_model.scale = Vector3.ONE
+		set_process(false)

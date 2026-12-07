@@ -1,4 +1,8 @@
 # Android permissions the release APK may request, one per line.
-# Empty on purpose: KaToonT needs no permission at all in Phase 0.
 # INTERNET may never be added (KAT-003 s13); check_android_permissions.sh
 # rejects it even if it appears here.
+#
+# VIBRATE (PR-05): KAT-004 haptic system (haptic.land, haptic.snap...). A
+# normal install-time permission: no prompt, no data access, nothing leaves
+# the device. Haptics respect the system setting and the in-app toggle.
+android.permission.VIBRATE

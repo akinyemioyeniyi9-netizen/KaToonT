@@ -109,6 +109,8 @@ def check_states(errors: list[str]) -> None:
             errors.append(f"state {name}: unknown haptic {spec['haptic']}")
 
 
+# The one allowed form: Color.html(<variable>) marked "# data-colour".
+DATA_COLOUR = re.compile(r"Color\.html\([a-z_][a-z0-9_]*\).*# data-colour$")
 HARD_CODED = re.compile(r"Color8?\s*\(|Color\.html|Color\.from_|#[0-9A-Fa-f]{6}\b|Color\([0-9.]")
 
 
@@ -119,6 +121,8 @@ def check_hard_coded(errors: list[str]) -> None:
         for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
             if path.suffix == ".gd" and line.lstrip().startswith("#"):
                 continue  # whole-line comment
+            if DATA_COLOUR.search(line):
+                continue  # parses a colour the child chose (project or manifest data), not styling
             if HARD_CODED.search(line):
                 errors.append(f"{path.relative_to(ROOT)}:{number}: hard-coded colour; use a Tokens constant")
 
