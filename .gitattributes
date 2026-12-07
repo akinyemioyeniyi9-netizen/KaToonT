@@ -1,0 +1,43 @@
+# Normalise text to LF in the repository; scripts must keep LF on every OS.
+* text=auto eol=lf
+
+# Godot text formats
+*.gd       text eol=lf diff=python
+*.tscn     text eol=lf
+*.tres     text eol=lf
+*.godot    text eol=lf
+*.import   text eol=lf
+*.uid      text eol=lf
+*.cfg      text eol=lf
+*.gdshader text eol=lf
+
+# Scripts and data
+*.sh   text eol=lf
+*.py   text eol=lf diff=python
+*.json text eol=lf
+*.yml  text eol=lf
+*.yaml text eol=lf
+*.md   text eol=lf diff=markdown
+*.svg  text eol=lf
+
+# Binary assets. Git LFS is not used: its free quota is small and bandwidth
+# on a public repository is billed beyond it (zero-cost rule, KAT-003 s27).
+# Source art budgets and storage are decided in ADR-006.
+*.png  binary
+*.jpg  binary
+*.jpeg binary
+*.webp binary
+*.ktx2 binary
+*.exr  binary
+*.hdr  binary
+*.glb  binary
+*.blend binary
+*.wav  binary
+*.ogg  binary
+*.mp3  binary
+*.mp4  binary
+*.ttf  binary
+*.otf  binary
+*.woff2 binary
+*.res  binary
+*.scn  binary
