@@ -1,0 +1,104 @@
+class_name Commands
+extends RefCounted
+## Built-in commands for the Phase 0 domain. More arrive with each studio.
+
+
+class RenameProject extends Command:
+	var _new: String
+	var _old: String
+
+	func _init(new_name: String) -> void:
+		label = "Rename project"
+		_new = new_name
+
+	func apply(project: Project) -> String:
+		if not Validation.is_valid_name(_new):
+			return "project name is invalid"
+		_old = project.name
+		project.name = _new
+		return ""
+
+	func undo(project: Project) -> void:
+		project.name = _old
+
+
+class AddCharacter extends Command:
+	var _character: Character
+
+	func _init(character: Character) -> void:
+		label = "Add character"
+		_character = character
+
+	func apply(project: Project) -> String:
+		if not Validation.is_valid_id(_character.id) or not Validation.is_valid_name(_character.name):
+			return "character is invalid"
+		if project.characters.has(_character.id):
+			return "character already exists"
+		if project.characters.size() >= Validation.MAX_CHARACTERS:
+			return "too many characters"
+		project.characters[_character.id] = _character.duplicate_deep()
+		return ""
+
+	func undo(project: Project) -> void:
+		project.characters.erase(_character.id)
+
+
+class RemoveCharacter extends Command:
+	var _id: String
+	var _removed: Character
+
+	func _init(character_id: String) -> void:
+		label = "Remove character"
+		_id = character_id
+
+	func apply(project: Project) -> String:
+		if not project.characters.has(_id):
+			return "character not found"
+		_removed = project.characters[_id]
+		project.characters.erase(_id)
+		return ""
+
+	func undo(project: Project) -> void:
+		project.characters[_id] = _removed
+
+
+class SetPart extends Command:
+	var _character_id: String
+	var _part: Dictionary
+	var _before: Variant = null  ## previous part dictionary, or null if the slot was empty
+
+	func _init(character_id: String, part: Dictionary) -> void:
+		label = "Change part"
+		_character_id = character_id
+		_part = part
+
+	func apply(project: Project) -> String:
+		var err := Character.validate_part(_part)
+		if err != "":
+			return err
+		if not project.characters.has(_character_id):
+			return "character not found"
+		var c: Character = project.characters[_character_id]
+		var index := -1
+		for i in c.parts.size():
+			if c.parts[i]["slot"] == _part["slot"]:
+				index = i
+		if index == -1 and c.parts.size() >= Validation.MAX_PARTS:
+			return "too many parts"
+		_before = c.parts[index].duplicate() if index != -1 else null
+		var clean := {"slot": _part["slot"], "part_id": _part["part_id"], "colour": _part["colour"]}
+		if index == -1:
+			c.parts.append(clean)
+		else:
+			c.parts[index] = clean
+		return ""
+
+	func undo(project: Project) -> void:
+		var c: Character = project.characters[_character_id]
+		for i in c.parts.size():
+			if c.parts[i]["slot"] == _part["slot"]:
+				if _before == null:
+					c.parts.remove_at(i)
+				else:
+					c.parts[i] = _before
+				return

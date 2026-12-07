@@ -1,0 +1,16 @@
+{
+	"schemaVersion": 1,
+	"id": "demo-project",
+	"name": "Synthetic demo",
+	"revision": 3,
+	"characters": [
+		{
+			"id": "kato",
+			"name": "Synthetic Kato",
+			"parts": [
+				{"slot": "body", "part_id": "bean", "colour": "#FF6B5A"},
+				{"slot": "hat", "part_id": "clapper", "colour": "#6540C9"}
+			]
+		}
+	]
+}
