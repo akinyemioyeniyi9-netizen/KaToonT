@@ -1,0 +1,63 @@
+# ---- Godot ----
+.godot/
+.import/
+*.translation
+export_presets.local.cfg
+# Export output
+/build/
+/dist/
+*.apk
+*.aab
+*.ipa
+*.pck
+*.zip
+*.tpz
+
+# Pinned toolchain downloads (tools/fetch_godot.sh)
+/.godot-bin/
+
+# Third-party test addon fetched by CI (tools/fetch_gdunit4.sh)
+/app/addons/gdUnit4/
+/app/reports/
+
+# ---- Secrets: never commit (repository is public) ----
+*.keystore
+*.jks
+*.p12
+*.pfx
+*.pem
+*.key
+*.mobileprovision
+*.cer
+*.certSigningRequest
+.env
+.env.*
+!.env.example
+secrets/
+credentials*.json
+service-account*.json
+google-services.json
+GoogleService-Info.plist
+local.properties
+keystore.properties
+
+# ---- Native builds ----
+native/android/**/build/
+native/android/.gradle/
+native/ios/**/build/
+native/ios/**/DerivedData/
+*.xcuserstate
+xcuserdata/
+
+# ---- Python tooling ----
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+
+# ---- Editors and OS ----
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.swp
