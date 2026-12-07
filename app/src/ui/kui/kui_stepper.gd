@@ -7,6 +7,10 @@ signal feedback(state: StringName)
 signal value_changed(value: int)
 
 var value := 0
+## Shown number = offset + value * unit, then suffix (e.g. 100 + 2 * 5 + "%" shows 110%).
+var unit := 1
+var offset := 0
+var suffix := ""
 var min_value := 0
 var max_value := 10
 var _minus: Button
@@ -47,8 +51,9 @@ func set_value(v: int, announce := true) -> void:
 	var clamped := clampi(v, min_value, max_value)
 	var moved := clamped != value
 	value = clamped
-	_label.text = str(value)
-	_label.accessibility_name = "%s: %d" % [_name, value]
+	var shown := "%d%s" % [offset + value * unit, suffix]
+	_label.text = shown
+	_label.accessibility_name = "%s: %s" % [_name, shown]
 	_minus.disabled = value <= min_value
 	_plus.disabled = value >= max_value
 	if announce and moved:

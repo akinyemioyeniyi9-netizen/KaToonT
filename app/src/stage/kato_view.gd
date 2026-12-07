@@ -28,8 +28,9 @@ var shells := SHELLS_TIER_A
 
 var _model: Node3D
 var _plush: Array[ShaderMaterial] = []  ## every material tinted by body colour
-var _hat_main: Array[BaseMaterial3D] = []
-var _hat_cache: Dictionary = {}
+var _slot_roots: Dictionary = {}  ## slot -> Node3D at the slot's socket
+var _slot_parts: Dictionary = {}  ## slot -> part id showing ('' when empty)
+var _slot_main: Dictionary = {}  ## slot -> Array of tinted materials
 var _squash: Spring = Spring.from_token(&"spring.bounce", 1.0)
 var _pulse: Spring = Spring.from_token(&"spring.bounce", 1.0)
 
@@ -164,82 +165,124 @@ func triangle_count() -> int:
 # ------------------------------------------------------------------- hats --
 
 func _attach_socket() -> void:
-	var socket_name: String = catalog.character.get("sockets", {}).get("hat", "hat_socket")
-	var att := BoneAttachment3D.new()
-	att.name = "HatSocket"
-	att.bone_name = socket_name
-	skeleton.add_child(att)
-	hat_root = Node3D.new()
-	hat_root.name = "Hat"
-	att.add_child(hat_root)
-	# Hats are modelled upright; the socket's rest pose carries the tilt.
-	var idx := skeleton.find_bone(socket_name)
-	var rest := skeleton.get_bone_global_rest(idx).basis.orthonormalized()
-	var bone_up := rest.y  # bone points along its local Y
-	var tilt := Basis(Quaternion(Vector3.UP, bone_up.normalized()))
-	hat_root.basis = rest.inverse() * tilt
+	# One BoneAttachment3D per slot in the manifest. Parts are modelled upright
+	# with their origin at the socket, so each root cancels the socket's rest tilt.
+	var sockets: Dictionary = catalog.character.get("sockets", {"hat": "hat_socket"})
+	for slot: String in sockets:
+		var socket_name: String = sockets[slot]
+		var idx := skeleton.find_bone(socket_name)
+		if idx == -1:
+			continue
+		var att := BoneAttachment3D.new()
+		att.name = slot.capitalize() + "Socket"
+		att.bone_name = socket_name
+		skeleton.add_child(att)
+		var root := Node3D.new()
+		root.name = slot.capitalize()
+		att.add_child(root)
+		var rest := skeleton.get_bone_global_rest(idx).basis.orthonormalized()
+		var tilt := Basis(Quaternion(Vector3.UP, rest.y.normalized()))
+		root.basis = rest.inverse() * tilt
+		_slot_roots[slot] = root
+		_slot_parts[slot] = ""
+		_slot_main[slot] = []
+	hat_root = _slot_roots["hat"]
 
 
 func hat_socket_position() -> Vector3:
 	return hat_root.global_position
 
 
-## Shows `part_id` (or nothing for "") in `colour`. Pure projection.
+## Shows `part_id` (or nothing for "") in the hat slot. Pure projection.
 func set_hat(part_id: String, colour: Color = Color.WHITE) -> void:
-	if part_id == hat_id:
-		_tint_hat(colour)
-		return
-	for c in hat_root.get_children():
-		hat_root.remove_child(c)
-		c.queue_free()
-	_hat_main.clear()
+	set_slot_part("hat", part_id, colour)
 	hat_id = part_id
+
+
+## The part showing in `slot` ("" when empty).
+func slot_part(slot: String) -> String:
+	return _slot_parts.get(slot, "")
+
+
+func slot_root(slot: String) -> Node3D:
+	return _slot_roots.get(slot)
+
+
+## Shows `part_id` (or nothing for "") in `slot`, tinted `colour`. Materials
+## named "*_candy" take the tint, "*_gold" and "*_gem" keep their own look.
+func set_slot_part(slot: String, part_id: String, colour: Color = Color.WHITE) -> void:
+	if not _slot_roots.has(slot):
+		return
+	if part_id == _slot_parts[slot]:
+		_tint_slot(slot, colour)
+		return
+	var root: Node3D = _slot_roots[slot]
+	for c in root.get_children():
+		root.remove_child(c)
+		c.queue_free()
+	var main: Array = []
+	_slot_main[slot] = main
+	_slot_parts[slot] = part_id
 	if part_id == "":
 		return
-	var spec := catalog.part("hat", part_id)
+	var spec := catalog.part(slot, part_id)
 	if spec.is_empty():
+		_slot_parts[slot] = ""
 		return
-	var hat: Node3D = (load(spec["file"]) as PackedScene).instantiate()
-	hat.name = part_id
-	hat_root.add_child(hat)
-	for mi: MeshInstance3D in hat.find_children("*", "MeshInstance3D", true, false):
+	var node: Node3D = (load(spec["file"]) as PackedScene).instantiate()
+	node.name = part_id
+	root.add_child(node)
+	for mi: MeshInstance3D in node.find_children("*", "MeshInstance3D", true, false):
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		for s in mi.mesh.get_surface_count():
 			var src := mi.mesh.surface_get_material(s) as BaseMaterial3D
 			if src == null:
 				continue
 			var m: StandardMaterial3D
-			match src.resource_name:
-				"hat_gold":
-					m = _candy(src.albedo_color, 0.25)
-					m.metallic = 1.0
-				"hat_gem":
-					m = _candy(src.albedo_color, 0.06)
-				_:
-					m = _candy(src.albedo_color, 0.3)
-			if src.resource_name == "hat_candy":
-				_hat_main.append(m)
+			var mat_name := src.resource_name
+			if mat_name.ends_with("_gold"):
+				m = _candy(src.albedo_color, 0.25)
+				m.metallic = 1.0
+			elif mat_name.ends_with("_gem"):
+				m = _candy(src.albedo_color, 0.06)
+			else:
+				m = _candy(src.albedo_color, 0.3)
+			if mat_name.ends_with("_candy"):
+				main.append(m)
 			mi.set_surface_override_material(s, m)
-	_tint_hat(colour)
+	_tint_slot(slot, colour)
 
 
-func _tint_hat(colour: Color) -> void:
-	for m in _hat_main:
+## Size and turn of the part in `slot` (the permitted transforms, KAT-F01).
+func _apply_transform(slot: String, scale_pct: int, yaw_deg: int) -> void:
+	var root: Node3D = _slot_roots[slot]
+	if not root.has_meta(&"base_basis"):
+		root.set_meta(&"base_basis", root.basis)
+	var base: Basis = root.get_meta(&"base_basis")
+	root.basis = base * Basis(Vector3.UP, deg_to_rad(yaw_deg)) * Basis.from_scale(Vector3.ONE * scale_pct / 100.0)
+
+
+func _tint_slot(slot: String, colour: Color) -> void:
+	for m: StandardMaterial3D in _slot_main.get(slot, []):
 		m.albedo_color = colour
 
 
-## Applies a Character from the project (body colour and hat).
+## Applies a Character from the project: body colour and every slot's part.
 func apply_character(c: Character) -> void:
-	var hat := ""
-	var hat_colour := Color.WHITE
+	var shown := {}
 	for p: Dictionary in c.parts:
-		match p["slot"]:
-			"body":
-				set_body_colour(PartCatalog.colour_of(p["colour"]))
-			"hat":
-				hat = p["part_id"]
-				hat_colour = PartCatalog.colour_of(p["colour"])
-	set_hat(hat, hat_colour)
+		if p["slot"] == "body":
+			set_body_colour(PartCatalog.colour_of(p["colour"]))
+		else:
+			shown[p["slot"]] = p
+	for slot: String in _slot_roots:
+		if shown.has(slot):
+			var p: Dictionary = shown[slot]
+			set_slot_part(slot, p["part_id"], PartCatalog.colour_of(p["colour"]))
+			_apply_transform(slot, int(p.get("scale_pct", 100)), int(p.get("yaw_deg", 0)))
+		else:
+			set_slot_part(slot, "")
+	hat_id = slot_part("hat")
 
 
 # ------------------------------------------------------------- behaviours --

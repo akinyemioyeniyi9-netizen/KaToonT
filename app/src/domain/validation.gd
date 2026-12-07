@@ -6,6 +6,11 @@ extends RefCounted
 const MAX_NAME_LENGTH := 60
 const MAX_CHARACTERS := 500
 const MAX_PARTS := 64
+## Permitted part transforms (KAT-F01 AC-F01.5): whole numbers, so saved files compare exactly.
+const SCALE_PCT_MIN := 80
+const SCALE_PCT_MAX := 125
+const YAW_DEG_MIN := -45
+const YAW_DEG_MAX := 45
 const ID_PATTERN := "^[a-z0-9][a-z0-9_.-]{0,63}$"
 
 static var _id_regex: RegEx
