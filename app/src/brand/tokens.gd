@@ -117,6 +117,9 @@ const SOUNDS := {
 	&"ui.pop": 0.09,
 	&"ui.premiere": 1.8,
 	&"kato.giggle": 0.32,
+	&"kato.hello.bright": 0.62,
+	&"kato.hello.bouncy": 0.74,
+	&"kato.hello.warm": 0.74,
 }
 
 ## Component state contract (KAT-004, KAT-D27).

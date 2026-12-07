@@ -32,6 +32,12 @@
     "settings.retry": "Try again",
     "studio.title": "Dress up Kato",
     "settings.test_sound": "Play a test sound",
-    "settings.test_sound.hint": "No sound? Check your phone's silent switch and volume."
+    "settings.test_sound.hint": "No sound? Check your phone's silent switch and volume.",
+    "settings.hello": "Kato's hello",
+    "settings.hello.bright": "Bright",
+    "settings.hello.bouncy": "Bouncy",
+    "settings.hello.warm": "Warm",
+    "settings.hello.play": "Play Kato's hello",
+    "settings.hello.hint": "Plays the hello Kato says when you tap Say hello."
   }
 }

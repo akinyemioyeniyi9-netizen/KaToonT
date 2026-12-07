@@ -12,6 +12,10 @@ signal feedback(kind: StringName)
 
 const CHARACTER_ID := "kato"
 const TRAY_SLOT := "hat"
+## Kato's "hi!" starts as the anticipation squat ends and the arm lifts (the
+## quiet twin has no squat, so it starts sooner).
+const HELLO_VOICE_DELAY := 0.12
+const HELLO_VOICE_DELAY_QUIET := 0.06
 
 var catalog: PartCatalog
 var project: Project
@@ -31,6 +35,10 @@ var _message: Label
 var _viewport: SubViewport
 var _swatches: Array[Button] = []
 var _hello: KuiButton
+var _bubble: HelloBubble
+var _hello_serial := 0
+## The greeting sound last started, for tests ("" when muted).
+var last_voice: StringName = &""
 
 
 func _init(p_catalog: PartCatalog = null) -> void:
@@ -87,6 +95,10 @@ func _build_ui() -> void:
 	stage_area.part_dropped.connect(func(data: Dictionary, at: Vector2) -> void: drop_part(data, at))
 	stage_area.tapped.connect(_on_stage_tapped)
 	stage_area.pointer_moved.connect(_on_pointer)
+
+	_bubble = HelloBubble.new()
+	_bubble.name = "HelloBubble"
+	add_child(_bubble)
 
 	var card := KuiCard.new()
 	card.title = "Dress up Kato"
@@ -158,6 +170,8 @@ func _build_card(card: KuiCard) -> void:
 	var off := _button("No hat", KuiButton.Style.SECONDARY, take_off)
 	# Tap alternative for touching Kato on the stage, and a switch-access target.
 	_hello = _button("Say hello", KuiButton.Style.SECONDARY, say_hello)
+	_hello.glow = true
+	_hello.press_scale = 0.95  # subtle: the glow carries the press
 	_put_on = _button("Put on", KuiButton.Style.PRIMARY, func() -> void: put_on(selected_part))
 	for b in [_undo, _redo, off, _hello, _put_on]:
 		actions.add_child(b)
@@ -243,23 +257,57 @@ func redo() -> void:
 		_message.text = "Redone."
 
 
-## Tap on Kato: put on the selected hat, or say hello (kato.react).
+## Tap on Kato: put on the selected hat, or he giggles (kato.react).
 func tap_kato() -> void:
 	if selected_part != "":
 		put_on(selected_part)
 		return
-	say_hello()
+	giggle()
 
 
-## Kato reacts and giggles. Also the screen-reader and switch alternative to
-## tapping him on the stage.
-func say_hello() -> void:
-	_message.text = "Kato says hello."
+## Poked: Kato hops and giggles (kato.react).
+func giggle() -> void:
+	_message.text = "Kato giggles."
 	stage.kato.react()
 	sfx.play_at(&"kato.giggle", stage.kato.voice)
 	haptics.play(&"haptic.land", 0.5)
 	last_feedback = &"react"
 	feedback.emit(&"react")
+
+
+## Say hello: Kato waves at you (kato.wave, quiet twin under reduced motion),
+## looks at you and blinks, says "hi!" in the voice picked in Settings with a
+## soft sparkle, and a "Hi!" bubble pops above his head. The status line
+## announces "Kato says hi!" to a screen reader.
+func say_hello() -> void:
+	var kato := stage.kato
+	kato.wave(stage.camera.global_position)
+	_message.text = HelloBubble.SPOKEN
+	last_feedback = &"hello"
+	feedback.emit(&"hello")
+	_hello_serial += 1
+	var serial := _hello_serial
+	var delay := HELLO_VOICE_DELAY_QUIET if BrandSettings.reduced_motion else HELLO_VOICE_DELAY
+	await get_tree().create_timer(delay).timeout
+	if serial != _hello_serial or not is_inside_tree():
+		return  # pressed again: the newer hello speaks
+	var id := Sfx.hello_id()
+	last_voice = id if sfx.play_at(id, kato.voice) else &""
+	haptics.play(&"haptic.tick", 0.35)
+	_bubble.show_hi(_bubble_anchor())
+
+
+## Just above Kato's head, in this screen's coordinates.
+func _bubble_anchor() -> Vector2:
+	var kato := stage.kato
+	# Above his head (or his hat), a little to his left, away from the waving arm.
+	var top := kato.hat_socket_position().y + (0.6 if kato.hat_id != "" else 0.22)
+	var head := Vector3(kato.global_position.x + 0.3, top, kato.global_position.z)
+	var on_stage := stage.to_screen(head)
+	var vp_size := Vector2(_viewport.size)
+	var area := stage_area.get_global_rect()
+	var scale_to_area := area.size / vp_size if vp_size.x > 0 and vp_size.y > 0 else Vector2.ONE
+	return area.position + on_stage * scale_to_area - get_global_rect().position
 
 
 func _select(part_id: String) -> void:
