@@ -165,6 +165,10 @@ func test_path_traversal_ids_are_refused() -> void:
 	assert_bool(store.delete("../evil")).is_false()
 
 
-func test_backup_exclusion_reports_unavailable_without_plugin() -> void:
-	assert_bool(BackupExclusion.is_available()).is_false()
+func test_backup_exclusion_claims_nothing_on_desktop() -> void:
+	# The native extension registers the singleton, but only iOS and Android
+	# can exclude a path; on desktop it must report that nothing was excluded.
+	if OS.get_name() in ["iOS", "Android"]:
+		return
 	assert_bool(BackupExclusion.exclude(root)).is_false()
+	assert_bool(BackupExclusion.verify(root)).is_false()

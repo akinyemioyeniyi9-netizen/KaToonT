@@ -1,0 +1,25 @@
+#!/usr/bin/env python
+# SPDX-License-Identifier: MIT
+# Builds the KaToonT native extension: movie encoder and backup exclusion.
+# Usage (from this folder): scons platform=android arch=arm64 target=template_release
+# godot-cpp is fetched at a pinned commit by tools/fetch_godot_cpp.sh.
+import os
+env = SConscript("../../.godot-cpp/SConstruct", {"api_version": "4.3"})
+env.Append(CPPPATH=["src"])
+sources = Glob("src/*.cpp")
+if env["platform"] in ("ios", "macos"):
+    sources += Glob("src/*.mm")
+    env.Append(CCFLAGS=["-fobjc-arc"])
+    env.Append(LINKFLAGS=["-framework", "AVFoundation", "-framework", "CoreMedia",
+                          "-framework", "CoreVideo", "-framework", "Foundation"])
+if env["platform"] == "android":
+    env.Append(LIBS=["mediandk", "android"])
+if env["platform"] == "ios":
+    env.Append(LINKFLAGS=["-install_name", "@rpath/katoont_native.framework/katoont_native"])
+    # tools/build_native.sh wraps this into a framework and an xcframework.
+    out = "../../build/native/ios/katoont_native"
+    library = env.SharedLibrary(out, source=sources, SHLIBPREFIX="", SHLIBSUFFIX="")
+else:
+    out = "../../app/bin/{}katoont_native{}{}".format(env.subst("$SHLIBPREFIX"), env["suffix"], env["SHLIBSUFFIX"])
+    library = env.SharedLibrary(out, source=sources)
+Default(library)

@@ -57,6 +57,10 @@ jobs:
         with:
           path: .godot-bin
           key: godot-linux-${{ hashFiles('tools/versions.env') }}
+      - name: Native extension (linux, for tests)
+        run: |
+          python3 -m venv "$RUNNER_TEMP/scons" && "$RUNNER_TEMP/scons/bin/pip" install -q scons
+          PATH="$RUNNER_TEMP/scons/bin:$PATH" tools/build_native.sh linux
       - name: Run tests
         run: tools/run_godot_tests.sh
       - if: always()
@@ -87,6 +91,32 @@ jobs:
       - name: Rebuild Kato, hats, thumbnails and sounds; audit budgets; compare with committed
         run: PYTHON=python3.13 assets/pipeline/build_assets.sh --check
 
+  export-proof:
+    name: Export proof (offscreen render, MP4 known-answer checks)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .godot-bin
+          key: godot-linux-${{ hashFiles('tools/versions.env') }}
+      - name: Xvfb, software GL and ffmpeg
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends xvfb ffmpeg libgl1-mesa-dri libglx-mesa0 libegl1
+      - name: Native extension (linux, for tests)
+        run: |
+          python3 -m venv "$RUNNER_TEMP/scons" && "$RUNNER_TEMP/scons/bin/pip" install -q scons
+          PATH="$RUNNER_TEMP/scons/bin:$PATH" tools/build_native.sh linux
+      - name: Render the 10-second proof, mux it and check frames and tones
+        run: tools/run_export_proof.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: KaToonT-export-proof-mp4
+          path: build/export-proof/proof.mp4
+          retention-days: 14
+
   android:
     name: Android APK (no INTERNET permission)
     runs-on: ubuntu-24.04
@@ -109,8 +139,14 @@ jobs:
             echo "GODOT_ANDROID_KEYSTORE_DEBUG_USER=androiddebugkey"
             echo "GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=android"
           } >> "$GITHUB_ENV"
+      - name: Native extension (Android arm64, NDK MediaCodec encoder)
+        run: |
+          python3 -m venv "$RUNNER_TEMP/scons" && "$RUNNER_TEMP/scons/bin/pip" install -q scons
+          PATH="$RUNNER_TEMP/scons/bin:$PATH" tools/build_native.sh android
       - name: Export APK
         run: tools/export_android.sh
+      - name: Native library is inside the APK
+        run: unzip -l build/android/KaToonT-debug.apk | grep -q 'lib/arm64-v8a/libkatoont_native'
       - name: Permission and merged-manifest check
         run: tools/check_android_permissions.sh build/android/KaToonT-debug.apk
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -123,8 +159,26 @@ jobs:
   # was starved of runners on 7 Dec 2026 (iOS job cancelled on PRs 13 to 15). So
   # Godot exports the Xcode project on Linux and only xcodebuild runs on an Intel
   # macOS runner (the iPhone build is arm64 whatever the host).
+  ios-native:
+    name: iOS native extension (macOS)
+    runs-on: macos-15-intel
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Native extension (iOS arm64, AVAssetWriter encoder)
+        run: |
+          python3 -m venv "$RUNNER_TEMP/scons" && "$RUNNER_TEMP/scons/bin/pip" install -q scons
+          export DEVELOPER_DIR="$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)/Contents/Developer"
+          PATH="$RUNNER_TEMP/scons/bin:$PATH" tools/build_native.sh ios
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ios-native-xcframework
+          path: app/bin/katoont_native.xcframework
+          retention-days: 1
+
   ios-export:
     name: iOS Xcode project export (Linux)
+    needs: ios-native
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -133,6 +187,11 @@ jobs:
         with:
           path: .godot-bin
           key: godot-linux-templates-${{ hashFiles('tools/versions.env') }}
+      - name: Native iOS extension built on macOS
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ios-native-xcframework
+          path: app/bin/katoont_native.xcframework
       - name: Export Xcode project with pinned Godot
         run: IOS_STEP=export tools/build_ios_unsigned.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -154,6 +213,8 @@ jobs:
           path: build/ios
       - name: Build unsigned IPA with xcodebuild
         run: IOS_STEP=build tools/build_ios_unsigned.sh
+      - name: Native framework is inside the IPA
+        run: unzip -l build/ios/KaToonT-unsigned.ipa | grep -q 'katoont_native.framework'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: KaToonT-ios-unsigned-ipa
