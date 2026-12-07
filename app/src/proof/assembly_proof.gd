@@ -29,6 +29,8 @@ var _undo: KuiButton
 var _redo: KuiButton
 var _message: Label
 var _viewport: SubViewport
+var _swatches: Array[Button] = []
+var _hello: KuiButton
 
 
 func _init(p_catalog: PartCatalog = null) -> void:
@@ -38,6 +40,7 @@ func _init(p_catalog: PartCatalog = null) -> void:
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	theme = KuiTheme.build(true)
+	A11y.apply_system_preferences()
 	sfx = Sfx.new()
 	add_child(sfx)
 	haptics = Haptics.new()
@@ -72,7 +75,8 @@ func _build_ui() -> void:
 	stage_area.stretch = true
 	stage_area.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	stage_area.size_flags_stretch_ratio = 1.6
-	stage_area.accessibility_name = "Stage with Kato. Tap Kato to say hello."
+	stage_area.accessibility_name = "Kato's stage"
+	stage_area.accessibility_description = "Kato stands on the stage."
 	column.add_child(stage_area)
 	_viewport = SubViewport.new()
 	_viewport.msaa_3d = Viewport.MSAA_4X
@@ -110,6 +114,7 @@ func _build_card(card: KuiCard) -> void:
 		var spec := catalog.part(TRAY_SLOT, part_id)
 		var tile := PartTile.new()
 		tile.setup(TRAY_SLOT, part_id, "%s hat" % spec.get("name", part_id), load(spec["thumbnail"]))
+		tile.accessibility_description = "Select, then press Put on. Or drag it onto Kato."
 		tile.pressed.connect(_on_tile_pressed.bind(tile))
 		tile.picked_up.connect(func(_id: String) -> void: sfx.play_ui(&"ui.pickup"))
 		tray.add_child(tile)
@@ -122,8 +127,11 @@ func _build_card(card: KuiCard) -> void:
 	for hex in catalog.colours:
 		var sw := Button.new()
 		sw.custom_minimum_size = Vector2(36, 36)
-		sw.accessibility_name = "Colour " + hex
-		sw.tooltip_text = sw.accessibility_name
+		var spoken := A11y.colour_name(hex)
+		sw.accessibility_name = "Kato's colour: %s" % spoken
+		sw.tooltip_text = spoken
+		sw.set_meta(&"colour", hex)
+		_swatches.append(sw)
 		var style := KuiTheme.box(PartCatalog.colour_of(hex), Tokens.RADIUS_CAPSULE, Tokens.COLOR_BRAND_PAPER, 2)
 		for st: StringName in [&"normal", &"hover", &"pressed"]:
 			sw.add_theme_stylebox_override(st, style)
@@ -138,8 +146,10 @@ func _build_card(card: KuiCard) -> void:
 	_undo = _button("Undo", KuiButton.Style.SECONDARY, undo)
 	_redo = _button("Redo", KuiButton.Style.SECONDARY, redo)
 	var off := _button("No hat", KuiButton.Style.SECONDARY, take_off)
+	# Tap alternative for touching Kato on the stage, and a switch-access target.
+	_hello = _button("Say hello", KuiButton.Style.SECONDARY, say_hello)
 	_put_on = _button("Put on", KuiButton.Style.PRIMARY, func() -> void: put_on(selected_part))
-	for b in [_undo, _redo, off, _put_on]:
+	for b in [_undo, _redo, off, _hello, _put_on]:
 		actions.add_child(b)
 
 	_message = Label.new()
@@ -148,6 +158,8 @@ func _build_card(card: KuiCard) -> void:
 	_message.add_theme_color_override(&"font_color", Tokens.COLOR_THEME_DARK_TEXT_SECONDARY)
 	_message.add_theme_font_size_override(&"font_size", Tokens.FONT_SIZE_LABEL)
 	_message.text = "Drag a hat onto Kato, or tap a hat then tap Kato."
+	# Status line: a screen reader announces each new message without moving focus.
+	_message.accessibility_live = AccessibilityServer.LIVE_POLITE
 	box.add_child(_message)
 
 
@@ -226,6 +238,13 @@ func tap_kato() -> void:
 	if selected_part != "":
 		put_on(selected_part)
 		return
+	say_hello()
+
+
+## Kato reacts and giggles. Also the screen-reader and switch alternative to
+## tapping him on the stage.
+func say_hello() -> void:
+	_message.text = "Kato says hello."
 	stage.kato.react()
 	sfx.play_at(&"kato.giggle", stage.kato.voice)
 	haptics.play(&"haptic.land", 0.5)
@@ -295,6 +314,18 @@ func _on_project_changed(p: Project) -> void:
 	_undo.disabled = not bus.can_undo()
 	_redo.disabled = not bus.can_redo()
 	_put_on.disabled = selected_part == ""
+	_refresh_a11y(p.characters[CHARACTER_ID])
+
+
+## Keeps what a screen reader says in step with the 3D stage.
+func _refresh_a11y(c: Character) -> void:
+	stage_area.accessibility_description = A11y.describe_character(c, catalog)
+	var body := ""
+	for part in c.parts:
+		if part["slot"] == "body":
+			body = String(part["colour"]).to_upper()
+	for sw in _swatches:
+		sw.accessibility_description = "Selected" if String(sw.get_meta(&"colour")).to_upper() == body else ""
 
 
 func character() -> Character:
