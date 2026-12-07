@@ -7,9 +7,12 @@ func test_main_scene_shows_wordmark_text() -> void:
 	var scene: PackedScene = load("res://src/main.tscn")
 	assert_object(scene).is_not_null()
 	var main: Control = auto_free(scene.instantiate())
+	main.play_launch_identity = false
 	add_child(main)
 	await get_tree().process_frame
-	assert_str((main.get_node("Label") as Label).text).is_equal("KaToonT")
+	var shell: AppShell = main.get_node("AppShell")
+	var names: Array = shell._screens[AppShell.HOME].find_children("*", "Label", true, false).map(func(l: Label) -> String: return l.text)
+	assert_array(names).contains(["KaToonT"])
 
 
 func test_uses_mobile_renderer() -> void:

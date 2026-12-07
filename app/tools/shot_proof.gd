@@ -23,7 +23,9 @@ func _run() -> void:
 	for i in 30:
 		await process_frame
 	root.get_texture().get_image().save_png(out + "/proof_before.png")
-	var proof: AssemblyProof = main.get_node("AssemblyProof")
+	var shell: AppShell = main.get_node("AppShell")
+	shell.go(AppShell.STUDIO)
+	var proof: AssemblyProof = shell.proof
 	proof.put_on("hat_crown")
 	for i in 60:
 		await process_frame
