@@ -34,6 +34,10 @@ jobs:
           /tmp/gitleaks git --redact --verbose --exit-code 1 .
       - name: Guard script unit tests
         run: python3 -m unittest discover -s tests -v
+      - name: Design tokens are up to date (no drift)
+        run: python3 design/generate_tokens.py --check
+      - name: Token checks (contrast, springs, state contract, hard-coded colours)
+        run: python3 tests/check_tokens.py
       - name: No networking APIs in source
         run: python3 tests/check_no_network.py
       - name: SPDX inventory and shipped-licence check

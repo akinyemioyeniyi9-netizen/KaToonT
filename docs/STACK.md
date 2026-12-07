@@ -11,22 +11,25 @@ Status: Phase 0 feasibility. Nothing here is a technology lock; the Sponsor lock
 | Godot editor, Linux x86_64 | 4.8-rc2 (commit 5ba7e0ac4) | MIT | [godot-builds 4.8-rc2](https://github.com/godotengine/godot-builds/releases/tag/4.8-rc2) | SHA-512 in `tools/versions.env` |
 | Godot editor, macOS arm64 | 4.8-rc2 | MIT | same | SHA-512 in `tools/versions.env` |
 | Godot export templates | 4.8-rc2 | MIT | same | SHA-512 in `tools/versions.env` |
+| GdUnit4 (tests, not shipped) | 6.2.3, commit f2e4f86 | MIT | [gdUnit4 v6.2.3](https://github.com/MikeSchulze/gdUnit4/releases/tag/v6.2.3); commit-verified by `tools/fetch_gdunit4.sh` |
+| Gitleaks (CI only) | 8.30.1 | MIT | SHA-256 in `tools/versions.env` |
+| Fredoka (variable, shipped) | google/fonts 4662aa0 | SIL OFL 1.1 | `app/assets/fonts/` |
+| Atkinson Hyperlegible Next (variable, shipped) | googlefonts 7925f50 | SIL OFL 1.1 | `app/assets/fonts/` |
 
 ### Why a release candidate
 
 KAT-003 section 4.1 says to start the M1 feasibility build on Godot 4.8 and pin the first 4.8.x stable release with matching export templates and checksums. On 7 December 2026 the newest 4.8 build is RC 2 (4 December 2026); 4.8-stable is not yet published (checked against the godot-builds release downloads). Godot 4.7.2 is the current stable release and the known-good fallback, but it lacks the iOS and Android AccessKit support that gate G03 depends on. So the pin is 4.8-rc2 for now, and a small pull request moves it to 4.8-stable the day it ships. Release candidates are feature-complete, so the change should need no code edits.
 
+
 ## Planned (added by the pull request that introduces each)
 
 | Item | Planned version | Licence | Introduced in |
 | --- | --- | --- | --- |
-| GdUnit4 (tests, not shipped) | pinned tag and commit | MIT | PR-02 |
 | Android SDK, build-tools, platform | API 36 target, API 29 minimum | Android SDK licence (tool only) | PR-02 |
 | Android NDK | r28 or later | Apache 2.0 (tool only) | PR-02 |
 | JDK | Temurin 17 | GPL with Classpath Exception (tool only) | PR-02 |
 | Xcode | 26.x on the free `macos-15` or newer runner | Apple (tool only) | PR-02 |
 | Python | 3.12 | PSF (tool only) | PR-02 / PR-03 |
-| Fredoka, Atkinson Hyperlegible Next | latest release | SIL OFL 1.1 | PR-03 |
 | Blender | 5.2 LTS | GPL (tool only; outputs are ours) | PR-05 |
 | fastlane | pinned | MIT | PR-25 |
 | godot-cpp | matching 4.8 | MIT | only if a profile needs C++ |

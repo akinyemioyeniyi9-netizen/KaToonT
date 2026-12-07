@@ -3,6 +3,10 @@
   "components": [
     {"name": "Godot Engine", "version": "4.8-rc2", "license": "MIT", "shipped": true,
      "source": "https://github.com/godotengine/godot-builds/releases/tag/4.8-rc2"},
+    {"name": "Fredoka", "version": "google/fonts 4662aa0", "license": "OFL-1.1", "shipped": true,
+     "source": "https://github.com/google/fonts/tree/main/ofl/fredoka"},
+    {"name": "Atkinson Hyperlegible Next", "version": "googlefonts 7925f50", "license": "OFL-1.1", "shipped": true,
+     "source": "https://github.com/googlefonts/atkinson-hyperlegible-next"},
     {"name": "GdUnit4", "version": "6.2.3", "license": "MIT", "shipped": false,
      "source": "https://github.com/MikeSchulze/gdUnit4/releases/tag/v6.2.3"},
     {"name": "Gitleaks", "version": "8.30.1", "license": "MIT", "shipped": false,
