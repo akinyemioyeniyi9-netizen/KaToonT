@@ -106,9 +106,10 @@ func _build_card(card: KuiCard) -> void:
 	box.add_theme_constant_override(&"separation", Tokens.SPACE_3)
 	pad.add_child(box)
 
-	var tray := HBoxContainer.new()
-	tray.add_theme_constant_override(&"separation", Tokens.TOUCH_GAP)
-	tray.alignment = BoxContainer.ALIGNMENT_CENTER
+	var tray := HFlowContainer.new()
+	tray.add_theme_constant_override(&"h_separation", Tokens.TOUCH_GAP)
+	tray.add_theme_constant_override(&"v_separation", Tokens.TOUCH_GAP)
+	tray.alignment = FlowContainer.ALIGNMENT_CENTER
 	box.add_child(tray)
 	for part_id in catalog.parts_in(TRAY_SLOT):
 		var spec := catalog.part(TRAY_SLOT, part_id)
@@ -120,13 +121,14 @@ func _build_card(card: KuiCard) -> void:
 		tray.add_child(tile)
 		_tiles.append(tile)
 
-	var swatches := HBoxContainer.new()
-	swatches.add_theme_constant_override(&"separation", Tokens.TOUCH_GAP)
-	swatches.alignment = BoxContainer.ALIGNMENT_CENTER
+	var swatches := HFlowContainer.new()
+	swatches.add_theme_constant_override(&"h_separation", Tokens.TOUCH_GAP)
+	swatches.add_theme_constant_override(&"v_separation", Tokens.TOUCH_GAP)
+	swatches.alignment = FlowContainer.ALIGNMENT_CENTER
 	box.add_child(swatches)
 	for hex in catalog.colours:
 		var sw := Button.new()
-		sw.custom_minimum_size = Vector2(36, 36)
+		sw.custom_minimum_size = Vector2.ONE * BrandSettings.min_touch()
 		var spoken := A11y.colour_name(hex)
 		sw.accessibility_name = "Kato's colour: %s" % spoken
 		sw.tooltip_text = spoken
@@ -139,9 +141,10 @@ func _build_card(card: KuiCard) -> void:
 		sw.pressed.connect(set_body_colour.bind(hex))
 		swatches.add_child(sw)
 
-	var actions := HBoxContainer.new()
-	actions.add_theme_constant_override(&"separation", Tokens.TOUCH_GAP)
-	actions.alignment = BoxContainer.ALIGNMENT_CENTER
+	var actions := HFlowContainer.new()
+	actions.add_theme_constant_override(&"h_separation", Tokens.TOUCH_GAP)
+	actions.add_theme_constant_override(&"v_separation", Tokens.TOUCH_GAP)
+	actions.alignment = FlowContainer.ALIGNMENT_CENTER
 	box.add_child(actions)
 	_undo = _button("Undo", KuiButton.Style.SECONDARY, undo)
 	_redo = _button("Redo", KuiButton.Style.SECONDARY, redo)
@@ -271,7 +274,9 @@ func _on_tile_pressed(tile: PartTile) -> void:
 
 
 func _on_stage_tapped(at: Vector2) -> void:
-	if is_on_kato(at):
+	# With a hat selected any tap on the stage puts it on: a small child's finger
+	# is not precise, and a missed tap must never look like a broken button.
+	if selected_part != "" or is_on_kato(at):
 		tap_kato()
 
 
