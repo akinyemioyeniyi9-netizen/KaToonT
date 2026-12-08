@@ -41,6 +41,26 @@
     "settings.hello.bouncy": "Bouncy",
     "settings.hello.warm": "Warm",
     "settings.hello.play": "Play Kato's hello",
-    "settings.hello.hint": "Plays the hello Kato says when you tap Say hello."
+    "settings.hello.hint": "Plays the hello Kato says when you tap Say hello.",
+    "hub.my_kato": "My Kato",
+    "hub.mode_pill": "Mode",
+    "hub.tile.characters": "Characters",
+    "hub.tile.objects": "Objects",
+    "hub.tile.worlds": "Worlds",
+    "hub.tile.motion": "Motion",
+    "hub.tile.voice": "Voice and sound",
+    "hub.tile.movie": "Movie",
+    "hub.soon": "Coming soon",
+    "hub.recent": "Recent creations",
+    "hub.recent.empty": "Your creations will appear here",
+    "hub.recent.previous": "Previous creations",
+    "hub.recent.next": "More creations",
+    "hub.nav.home": "Home",
+    "hub.nav.library": "Shapes library",
+    "hub.nav.play": "Make a movie",
+    "hub.nav.characters": "Characters",
+    "hub.nav.favourites": "Favourites",
+    "hub.hero": "Kato in the KaToonT world",
+    "hub.hero.description": "Kato welcomes you and points to the studios below."
   }
 }

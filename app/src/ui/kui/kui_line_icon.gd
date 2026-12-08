@@ -10,6 +10,7 @@ const NAMES: Array[StringName] = [
 	&"frame", &"cube", &"shape", &"material", &"layers", &"group", &"gear", &"grid",
 	&"align", &"mirror", &"trash", &"play", &"person", &"face", &"hair", &"shirt",
 	&"style", &"sparkle", &"snap", &"home", &"folder", &"people", &"star", &"expand",
+	&"sprout", &"compass", &"clapper", &"mic", &"run", &"tree", &"blocks",
 ]
 
 @export var icon: StringName = &"cube":
@@ -180,3 +181,39 @@ func _draw() -> void:
 				var r := 0.42 if i % 2 == 0 else 0.18
 				pts.append(c + Vector2(cos(a), sin(a)) * r)
 			_line(pts, w)
+		&"sprout":
+			_line([Vector2(0.5, 0.9), Vector2(0.5, 0.45)], w)
+			_fill([Vector2(0.5, 0.5), Vector2(0.3, 0.42), Vector2(0.16, 0.24), Vector2(0.36, 0.26), Vector2(0.5, 0.42)])
+			_fill([Vector2(0.5, 0.42), Vector2(0.64, 0.2), Vector2(0.88, 0.14), Vector2(0.8, 0.34), Vector2(0.5, 0.5)])
+		&"compass":
+			_arc(c, 0.4, 0, TAU, w)
+			_fill([Vector2(0.64, 0.3), Vector2(0.56, 0.56), Vector2(0.44, 0.44)])
+			_line([Vector2(0.64, 0.3), Vector2(0.56, 0.56), Vector2(0.36, 0.7), Vector2(0.44, 0.44), Vector2(0.64, 0.3)], w * 0.8)
+		&"clapper":
+			_line([Vector2(0.12, 0.42), Vector2(0.88, 0.42), Vector2(0.88, 0.86), Vector2(0.12, 0.86), Vector2(0.12, 0.42)], w)
+			_line([Vector2(0.12, 0.42), Vector2(0.84, 0.2)], w)
+			_line([Vector2(0.12, 0.42), Vector2(0.1, 0.3), Vector2(0.82, 0.08), Vector2(0.84, 0.2)], w)
+			_fill([Vector2(0.44, 0.54), Vector2(0.62, 0.64), Vector2(0.44, 0.74)])
+		&"mic":
+			_line([Vector2(0.38, 0.2), Vector2(0.38, 0.5)], w)
+			_line([Vector2(0.62, 0.2), Vector2(0.62, 0.5)], w)
+			_arc(Vector2(0.5, 0.2), 0.12, PI, TAU, w)
+			_arc(Vector2(0.5, 0.5), 0.12, 0, PI, w)
+			_arc(Vector2(0.5, 0.5), 0.24, 0, PI, w)
+			_line([Vector2(0.5, 0.74), Vector2(0.5, 0.9)], w)
+			_line([Vector2(0.34, 0.9), Vector2(0.66, 0.9)], w)
+		&"run":
+			_arc(Vector2(0.62, 0.16), 0.09, 0, TAU, w)
+			_line([Vector2(0.56, 0.3), Vector2(0.46, 0.58), Vector2(0.62, 0.72), Vector2(0.58, 0.92)], w * 1.2)
+			_line([Vector2(0.46, 0.58), Vector2(0.3, 0.74), Vector2(0.14, 0.72)], w * 1.2)
+			_line([Vector2(0.3, 0.42), Vector2(0.52, 0.34), Vector2(0.66, 0.48), Vector2(0.82, 0.46)], w * 1.2)
+		&"tree":
+			_arc(Vector2(0.5, 0.38), 0.26, 0, TAU, w)
+			_line([Vector2(0.5, 0.64), Vector2(0.5, 0.9)], w * 1.3)
+			_line([Vector2(0.24, 0.9), Vector2(0.76, 0.9)], w)
+		&"blocks":
+			_line([Vector2(0.1, 0.56), Vector2(0.46, 0.56), Vector2(0.46, 0.88), Vector2(0.1, 0.88), Vector2(0.1, 0.56)], w)
+			_line([Vector2(0.54, 0.56), Vector2(0.9, 0.56), Vector2(0.9, 0.88), Vector2(0.54, 0.88), Vector2(0.54, 0.56)], w)
+			_line([Vector2(0.32, 0.2), Vector2(0.68, 0.2), Vector2(0.68, 0.52), Vector2(0.32, 0.52), Vector2(0.32, 0.2)], w)
+			for k: Vector2 in [Vector2(0.2, 0.52), Vector2(0.36, 0.52), Vector2(0.64, 0.52), Vector2(0.8, 0.52), Vector2(0.42, 0.16), Vector2(0.58, 0.16)]:
+				_line([k - Vector2(0.04, 0), k + Vector2(0.04, 0)], w * 1.6)

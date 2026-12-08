@@ -1,6 +1,6 @@
 class_name AppShell
 extends Control
-## The app shell (PR-11): Home, Mode picker, Settings and the Studio, with a
+## The app shell (PR-11): Home (Creative Hub V2), Mode picker, Settings and the Studio, with a
 ## back stack. One screen is visible at a time; moving to a screen puts focus on
 ## its first control so a screen reader reads it. Phase 0 Studio is still the
 ## PR-05 assembly proof; Character Studio replaces it in PR-12.
@@ -23,11 +23,11 @@ var character_studio: CharacterStudio
 var shapes_studio: ShapesStudio
 var object_studio: ObjectStudio
 var _studio_checks: KuiButton
+var hub: CreativeHub
 
 var _screens: Dictionary = {}
 var _history: Array[StringName] = []
 var _segmented: KuiSegmented
-var _home_mode: Label
 var _settings_message: KuiInlineMessage
 var _settings_box: VBoxContainer
 var _hello_picker: KuiSegmented
@@ -97,7 +97,7 @@ func _first_focusable(n: Node) -> Control:
 
 
 func _refresh() -> void:
-	_home_mode.text = Strings.t("home.mode", [Strings.t("mode." + ModePolicy.key(settings.mode))])
+	hub.select_mode(int(settings.mode))
 	_segmented.select(int(settings.mode), false)
 
 
@@ -137,50 +137,14 @@ func _box_of(page: Control) -> VBoxContainer:
 
 
 func _build_home() -> Control:
-	var page := _page("", false)
-	var box := _box_of(page)
-	box.alignment = BoxContainer.ALIGNMENT_CENTER
-	var icon := TextureRect.new()
-	icon.texture = load("res://assets/brand/icon/ios_1024.png")
-	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	icon.custom_minimum_size = Vector2(160, 160)
-	icon.accessibility_name = Strings.t("app.name")
-	# Rounded corners like the app icon on a phone: the frame clips its child.
-	var frame := PanelContainer.new()
-	var round := StyleBoxFlat.new()
-	round.bg_color = Tokens.COLOR_BRAND_WHITE
-	round.set_corner_radius_all(Tokens.RADIUS_HERO)
-	frame.add_theme_stylebox_override(&"panel", round)
-	frame.clip_children = CanvasItem.CLIP_CHILDREN_ONLY
-	frame.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	frame.add_child(icon)
-	box.add_child(frame)
-	var name_label := Label.new()
-	name_label.text = Strings.t("app.name")
-	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	name_label.add_theme_font_size_override(&"font_size", Tokens.FONT_SIZE_DISPLAY)
-	name_label.add_theme_color_override(&"font_color", Tokens.COLOR_BRAND_PAPER)
-	if BrandFonts.display() != null:
-		name_label.add_theme_font_override(&"font", BrandFonts.display())
-	box.add_child(name_label)
-	var tag := Label.new()
-	tag.text = Strings.t("app.tagline")
-	tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	tag.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	tag.add_theme_color_override(&"font_color", Tokens.COLOR_THEME_DARK_TEXT_SECONDARY)
-	box.add_child(tag)
-	box.add_child(_nav_button(Strings.t("home.play"), "shell.play", KuiButton.Style.PRIMARY, CHARACTER))
-	box.add_child(_nav_button(Strings.t("home.objects"), "shell.objects", KuiButton.Style.SECONDARY, OBJECTS))
-	box.add_child(_nav_button(Strings.t("home.shapes"), "shell.shapes", KuiButton.Style.SECONDARY, SHAPES))
-	_home_mode = Label.new()
-	_home_mode.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_home_mode.add_theme_color_override(&"font_color", BrandSettings.mode_colour())
-	_home_mode.accessibility_live = AccessibilityServer.LIVE_POLITE
-	box.add_child(_home_mode)
-	box.add_child(_nav_button(Strings.t("home.change_mode"), "shell.change_mode", KuiButton.Style.SECONDARY, MODE))
-	box.add_child(_nav_button(Strings.t("home.settings"), "shell.settings", KuiButton.Style.SECONDARY, SETTINGS))
-	return page
+	hub = CreativeHub.new()
+	hub.name = "CreativeHub"
+	hub.open.connect(go)
+	hub.mode_picked.connect(func(m: int) -> void: choose_mode(m as BrandSettings.Mode))
+	hub.feedback.connect(func(_state: StringName) -> void:
+		brand.sfx.play_ui(&"ui.tap")
+		brand.haptics.play(&"haptic.tick", 0.3))
+	return hub
 
 
 func _nav_button(text: String, test_id: String, style: KuiButton.Style, target: StringName) -> KuiButton:

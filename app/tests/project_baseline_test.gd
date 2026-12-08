@@ -3,7 +3,7 @@ extends GdUnitTestSuite
 ## Proves the GdUnit4 headless pipeline works end to end (KAT-005 PR-02).
 
 
-func test_main_scene_shows_wordmark_text() -> void:
+func test_main_scene_home_names_the_app() -> void:
 	var scene: PackedScene = load("res://src/main.tscn")
 	assert_object(scene).is_not_null()
 	var main: Control = auto_free(scene.instantiate())
@@ -11,8 +11,10 @@ func test_main_scene_shows_wordmark_text() -> void:
 	add_child(main)
 	await get_tree().process_frame
 	var shell: AppShell = main.get_node("AppShell")
-	var names: Array = shell._screens[AppShell.HOME].find_children("*", "Label", true, false).map(func(l: Label) -> String: return l.text)
-	assert_array(names).contains(["KaToonT"])
+	# Creative Hub V2 follows the Sponsor's images (no wordmark on Home); the app
+	# name is the home screen's accessible name, and the launch screen keeps the logo.
+	var home: Control = shell._screens[AppShell.HOME]
+	assert_str(home.accessibility_name).is_equal("KaToonT")
 
 
 func test_uses_mobile_renderer() -> void:
