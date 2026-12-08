@@ -91,18 +91,25 @@ def build() -> None:
     sign = T.material("sign", "#7A22F0", 0.2, coat=1.0, emit="#7A22F0", emit_strength=1.5)
     sign_play = T.material("sign_play", "#FFE7A8", 0.2, emit="#FFD36B", emit_strength=10.0)
     halo = T.material("halo", "#FFD36B", 0.2, emit="#FFC46B", emit_strength=8.0)
-    window = T.material("window", "#FFE2A0", 0.3, emit="#FFCB6B", emit_strength=5.0)
+    window = T.material("window", "#FFE2A0", 0.3, emit="#FFCB6B", emit_strength=9.0)
     walls = [T.material("w%d" % i, c, 0.4, coat=0.4) for i, c in enumerate(["#FF7FA8", "#4FC3F7", "#FFB74D", "#9C6BFF", "#5ED3A0"])]
     roofs = [T.material("r%d" % i, c, 0.35, coat=0.5) for i, c in enumerate(["#7A3BF2", "#E0457B", "#2C74F0", "#F2851F", "#B934D6"])]
-    water = T.material("water", "#BFE8FF", 0.05, emit="#9AD8FF", emit_strength=1.5, transmission=0.3)
+    water = T.material("water", "#5EC4FF", 0.05, emit="#7FD3FF", emit_strength=0.9, transmission=0.3)
+    foam = T.material("foam", "#F4FBFF", 0.6, emit="#DDF3FF", emit_strength=0.8, sss=0.5)
+    lamp = T.material("lamp", "#FFE3A0", 0.3, emit="#FFC46B", emit_strength=14.0)
+    pole = T.material("pole", "#3A2A5E", 0.4, metal=0.6)
     cloud = T.material("cloud", "#FFC4D4", 0.9, sss=0.4)
     cloud2 = T.material("cloud2", "#D9BEFF", 0.9, sss=0.4)
 
     # plateau with a cliff front
-    bpy.ops.mesh.primitive_cylinder_add(radius=14, depth=2.0, location=(0, 6, -1.0), vertices=96)
+    bpy.ops.mesh.primitive_cylinder_add(radius=13, depth=7.0, location=(0, 8, -3.1), vertices=128)
     plat = bpy.context.object
-    T.link(noisy(plat, 0.35, 1.2, 2), cliff)
-    T.sphere(14.1, (0, 6, 0.0), grass, scale=(1, 1, 0.03), segs=96)
+    T.link(noisy(plat, 0.9, 1.4, 3), cliff)
+    T.sphere(13.1, (0, 8, 0.0), grass, scale=(1, 1, 0.035), segs=96)
+    # lower ledges and rocks along the cliff foot
+    for x in range(-14, 15, 3):
+        r = T.sphere(random.uniform(1.6, 2.6), (x + random.uniform(-0.8, 0.8), -4.6 + abs(x) * 0.22, -6.2), rock, scale=(1.3, 1.0, 0.9), segs=32)
+        noisy(r, 0.4, 0.8, 2)
     # far mountains
     for i in range(9):
         x = -26 + i * 6.5 + random.uniform(-1, 1)
@@ -113,9 +120,9 @@ def build() -> None:
     for i in range(6):
         T.sphere(random.uniform(5, 8), (-20 + i * 8, 20, -3.5), grass_far, scale=(1.4, 1, 0.6), segs=40)
     # path to the dome
-    bpy.ops.mesh.primitive_plane_add(size=1, location=(0, 1.5, 0.43))
+    bpy.ops.mesh.primitive_plane_add(size=1, location=(0, 0.5, 0.44))
     p = bpy.context.object
-    p.scale = (1.6, 9.0, 1)
+    p.scale = (1.6, 11.0, 1)
     T.link(p, path)
     # central domed studio
     c = Vector((0, 9, 0.4))
@@ -132,9 +139,16 @@ def build() -> None:
     bpy.ops.mesh.primitive_torus_add(major_radius=1.6, minor_radius=0.05, location=c + Vector((0, -0.5, 6.4)), rotation=(math.radians(70), 0, 0), major_segments=64)
     T.link(bpy.context.object, halo)
     # houses and towers around the square
-    spots = [(-6.5, 8.5, 1.8, 2.6), (-9.5, 12, 1.6, 2.2), (6.8, 8.0, 1.9, 2.8), (9.8, 12.5, 1.5, 2.0), (-4.0, 14.5, 1.4, 2.4)]
+    spots = [(-6.5, 8.5, 1.8, 2.6), (-9.5, 12, 1.6, 2.2), (6.8, 8.0, 1.9, 2.8), (9.8, 12.5, 1.5, 2.0), (-4.0, 14.5, 1.4, 2.4),
+             (-8.2, 5.0, 1.4, 1.9), (8.6, 4.6, 1.5, 2.1), (-11.5, 8.0, 1.3, 1.8), (11.8, 8.4, 1.4, 2.3), (3.6, 15.0, 1.3, 2.6),
+             (-2.2, 17.0, 1.2, 2.0), (-6.0, 16.5, 1.3, 2.8)]
     for i, (x, y, w, h) in enumerate(spots):
         house(x, y, w, h, walls[i % len(walls)], roofs[i % len(roofs)], window)
+    for side in (-1, 1):
+        for k in range(4):
+            y = -2.5 + k * 2.6
+            T.cyl(0.06, 1.3, (side * 2.1, y, 1.05), pole)
+            T.sphere(0.2, (side * 2.1, y, 1.8), lamp, segs=24)
     # tower with a film reel
     T.cyl(0.55, 5.5, (5.0, 13.5, 2.75), walls[3], bevel=0.05)
     reel = T.cyl(1.3, 0.3, (5.0, 13.0, 6.2), gold, rot=(math.pi / 2, 0, 0), bevel=0.05)
@@ -148,11 +162,16 @@ def build() -> None:
         if abs(x) < 4 and y < 13:
             continue
         tree(x, y, 0.4, random.uniform(0.9, 1.6), leaf if random.random() < 0.6 else leaf2, trunk)
-    # waterfall on the right cliff
-    bpy.ops.mesh.primitive_plane_add(size=1, location=(9.5, -6.5, -2.0), rotation=(math.pi / 2, 0, 0.35))
+    # waterfall over the front-left cliff, fed by a stream across the grass
+    rim_x = -7.0
+    rim_y = 8.0 - math.sqrt(13.0 ** 2 - rim_x ** 2) - 0.35
+    bpy.ops.mesh.primitive_plane_add(size=1, location=(rim_x, rim_y, -3.2), rotation=(math.pi / 2, 0, 0.5))
     wf = bpy.context.object
-    wf.scale = (1.4, 5.0, 1)
+    wf.scale = (1.3, 6.4, 1)
     T.link(wf, water)
+    T.capsule(Vector((-4.2, 3.0, 0.04)), Vector((rim_x, rim_y + 0.3, 0.04)), 0.32, water)
+    for k in range(9):
+        T.sphere(random.uniform(0.45, 0.8), (rim_x + random.uniform(-1.1, 1.1), rim_y - 0.4 + random.uniform(-0.5, 0.5), -6.3 + random.uniform(-0.2, 0.4)), foam, segs=24)
     # front rocks
     # clouds
     for _ in range(9):
@@ -167,7 +186,7 @@ def build() -> None:
     bpy.ops.object.light_add(type="POINT", location=c + Vector((0, -4.0, 1.4)))
     bpy.context.object.data.energy = 900
     bpy.context.object.data.color = T.hexrgb("#FFC46B")[:3]
-    T.camera((0, -22, 6.0), (0, 8, 3.2), 30)
+    T.camera((0, -19, 5.0), (0, 8, 1.6), 34)
 
 
 def main() -> int:

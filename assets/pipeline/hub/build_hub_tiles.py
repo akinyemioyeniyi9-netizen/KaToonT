@@ -165,7 +165,7 @@ def bricks() -> None:
     brick(0.85, 0.0, 0.35, 2, 2, yellow)
     brick(0.0, 0.0, 1.05, 2, 2, blue)
     studio((0, 0, 0.6))
-    camera((4.6, -6.2, 4.4), (0, 0, 0.62), 50)
+    camera((4.6, -6.2, 4.4), (0, 0, 0.62), 64)
 
 
 def tree_island() -> None:
@@ -197,7 +197,7 @@ def tree_island() -> None:
     for (x, y, s) in [(-1.1, -0.6, 0.28), (-0.7, -1.0, 0.18), (1.2, -0.7, 0.22)]:
         sphere(s, (x, y, 0.2), rock, scale=(1.2, 1, 0.7))
     studio((0, 0, 0.5), 1.2)
-    camera((4.6, -6.4, 4.2), (0, 0, 0.3), 46)
+    camera((4.6, -6.4, 4.2), (0, 0, 0.45), 54)
 
 
 def mic() -> None:
@@ -220,7 +220,7 @@ def mic() -> None:
             hgt = 0.25 + 0.75 * abs(math.sin(i * 1.3 + side))
             rbox((0.09, 0.09, hgt), (side * (0.95 + i * 0.2), 0, 1.3), glow, bevel=0.04)
     studio((0, 0, 1.0))
-    camera((0.0, -7.2, 2.0), (0, 0, 1.0), 50)
+    camera((0.0, -7.2, 2.0), (0, 0, 1.05), 60)
 
 
 def stripes(name: str) -> bpy.types.Material:
@@ -281,7 +281,7 @@ def clapper() -> None:
     cyl(0.12, 0.42, (-1.38, 0, 2.08), gold, rot=(math.pi / 2, 0, 0))
     prism([(-0.32, -0.42), (-0.32, 0.42), (0.42, 0.0)], 0.1, (0.05, -0.2, 0.88), play)
     studio((0, 0, 1.0))
-    camera((2.6, -6.8, 3.2), (0, 0, 1.15), 50)
+    camera((2.6, -6.8, 3.2), (0, 0, 1.2), 66)
 
 
 def face(o: Vector, r: float, skin, iris_col: str, hair, brow_col: str, smile=True) -> None:
@@ -350,7 +350,7 @@ def characters() -> None:
         sphere(0.085, e, nose)
         sphere(0.025, e + Vector((side * 0.02, -0.07, 0.03)), material("dshine", "#FFFFFF", 0.1, emit="#FFFFFF", emit_strength=3.0))
     studio((0, 0, 1.0))
-    camera((0.6, -7.0, 1.6), (-0.1, 0, 1.0), 50)
+    camera((0.6, -7.0, 1.6), (-0.3, 0, 1.0), 60)
 
 
 def runner() -> None:
@@ -373,7 +373,7 @@ def runner() -> None:
         figure(-1.6 + i * 0.55, m)
     figure(0.55, body)
     studio((0, 0, 1.2))
-    camera((0.3, -8.0, 1.5), (0, 0, 1.25), 50)
+    camera((0.3, -8.0, 1.5), (-0.4, 0, 1.25), 62)
 
 
 TILES = {"characters": characters, "objects": bricks, "worlds": tree_island, "voice": mic, "movie": clapper, "motion": runner}
