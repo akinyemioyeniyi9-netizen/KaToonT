@@ -1,7 +1,7 @@
 extends SceneTree
 ## KUI V2 contact sheet: the Character Studio editor of the Sponsor's
 ## Studios direction A, built from the production KUI V2 components over the
-## validated StudioStage. Not app code; renders a PNG for review.
+## validated StudioStage (empty plinth; no Kato). Not app code; renders a PNG for review.
 ## godot --rendering-driver opengl3 --path . -s res://tools/kui_v2_sheet.gd -- --shot=tablet|phone --out=DIR
 
 var W := 1180
@@ -25,7 +25,8 @@ func _run() -> void:
 		H = 852
 	root.size = Vector2i(W, H)
 	root.msaa_3d = Viewport.MSAA_4X
-	var stage := StudioStage.new()
+	# No Kato: the studios show the images' own characters (Sponsor, 8 Dec 2026).
+	var stage := StudioStage.new(null, false)
 	root.add_child(stage)
 	for i in 4:
 		await process_frame
