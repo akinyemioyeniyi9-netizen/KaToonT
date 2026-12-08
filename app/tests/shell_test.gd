@@ -27,8 +27,8 @@ func test_starts_on_home_and_navigates_with_a_back_stack() -> void:
 	var s := _shell()
 	assert_str(String(s.current)).is_equal("home")
 	s.go(AppShell.SETTINGS)
-	s.go(AppShell.MODE)
-	assert_str(String(s.current)).is_equal("mode")
+	s.go(AppShell.CHECKS)
+	assert_str(String(s.current)).is_equal("checks")
 	s.back()
 	assert_str(String(s.current)).is_equal("settings")
 	s.back()
@@ -38,7 +38,7 @@ func test_starts_on_home_and_navigates_with_a_back_stack() -> void:
 
 func test_only_the_current_screen_is_visible() -> void:
 	var s := _shell()
-	for target in [AppShell.MODE, AppShell.SETTINGS, AppShell.STUDIO, AppShell.HOME]:
+	for target in [AppShell.SETTINGS, AppShell.CHECKS, AppShell.HOME]:
 		s.go(target)
 		for k: StringName in s._screens:
 			assert_bool((s._screens[k] as Control).visible).is_equal(k == target)
@@ -46,7 +46,7 @@ func test_only_the_current_screen_is_visible() -> void:
 
 func test_every_screen_passes_the_accessibility_audit() -> void:
 	var s := _shell()
-	for target in [AppShell.HOME, AppShell.MODE, AppShell.SETTINGS, AppShell.STUDIO]:
+	for target in [AppShell.HOME, AppShell.SETTINGS, AppShell.CHECKS]:
 		s.go(target)
 		assert_array(A11y.audit(s)).override_failure_message(String(target)).is_empty()
 
@@ -124,7 +124,7 @@ func test_corrupt_settings_fall_back_to_defaults() -> void:
 
 func test_every_string_used_by_the_shell_exists() -> void:
 	var s := _shell()
-	for target in [AppShell.MODE, AppShell.SETTINGS, AppShell.STUDIO, AppShell.HOME]:
+	for target in [AppShell.SETTINGS, AppShell.CHECKS, AppShell.HOME]:
 		s.go(target)
 	assert_array(Array(Strings.missing())).is_empty()
 	for key in Strings.keys():
@@ -152,3 +152,17 @@ func test_bad_hello_voice_in_file_falls_back_to_the_first() -> void:
 	var st := UserSettings.new(_dir)
 	st.load_file()
 	assert_int(st.hello_voice).is_equal(0)
+
+
+func test_old_mode_and_play_screens_are_gone() -> void:
+	var s := _shell()
+	assert_array(s._screens.keys()).not_contains([&"mode", &"studio"])
+
+
+func test_device_checks_open_from_settings_only() -> void:
+	var s := _shell()
+	s.go(AppShell.SETTINGS)
+	var b := s.find_children("*", "BaseButton", true, false).filter(func(n: Node) -> bool: return n.get_meta(&"test_id", "") == "shell.settings.checks")
+	assert_int(b.size()).is_equal(1)
+	(b[0] as BaseButton).pressed.emit()
+	assert_str(String(s.current)).is_equal(String(AppShell.CHECKS))

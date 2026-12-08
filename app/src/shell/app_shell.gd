@@ -1,16 +1,16 @@
 class_name AppShell
 extends Control
-## The app shell (PR-11): Home (Creative Hub V2), Mode picker, Settings and the Studio, with a
-## back stack. One screen is visible at a time; moving to a screen puts focus on
-## its first control so a screen reader reads it. Phase 0 Studio is still the
-## PR-05 assembly proof; Character Studio replaces it in PR-12.
+## The app shell: Home (Creative Hub V2), Settings and the studios, with a back
+## stack. One screen is visible at a time; moving to a screen puts focus on its
+## first control so a screen reader reads it. The mode is picked on Home's mode
+## pill. Device checks (the assembly proof, export proof and benchmark) are a
+## testing screen opened from Settings, not part of the child's app.
 
 signal screen_changed(screen: StringName)
 
 const HOME := &"home"
-const MODE := &"mode"
 const SETTINGS := &"settings"
-const STUDIO := &"studio"
+const CHECKS := &"checks"
 const CHARACTER := &"character"
 const SHAPES := &"shapes"
 const OBJECTS := &"objects"
@@ -22,12 +22,10 @@ var proof: AssemblyProof
 var character_studio: CharacterStudio
 var shapes_studio: ShapesStudio
 var object_studio: ObjectStudio
-var _studio_checks: KuiButton
 var hub: CreativeHub
 
 var _screens: Dictionary = {}
 var _history: Array[StringName] = []
-var _segmented: KuiSegmented
 var _settings_message: KuiInlineMessage
 var _settings_box: VBoxContainer
 var _hello_picker: KuiSegmented
@@ -50,9 +48,8 @@ func _ready() -> void:
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
 	_screens[HOME] = _build_home()
-	_screens[MODE] = _build_mode()
 	_screens[SETTINGS] = _build_settings()
-	_screens[STUDIO] = _build_studio()
+	_screens[CHECKS] = _build_checks()
 	_screens[CHARACTER] = _build_character_studio()
 	_screens[SHAPES] = _build_shapes_studio()
 	_screens[OBJECTS] = _build_object_studio()
@@ -98,7 +95,6 @@ func _first_focusable(n: Node) -> Control:
 
 func _refresh() -> void:
 	hub.select_mode(int(settings.mode))
-	_segmented.select(int(settings.mode), false)
 
 
 # ------------------------------------------------------------------ screens --
@@ -147,52 +143,11 @@ func _build_home() -> Control:
 	return hub
 
 
-func _nav_button(text: String, test_id: String, style: KuiButton.Style, target: StringName) -> KuiButton:
-	var b := KuiButton.new()
-	b.style = style
-	b.text = text
-	Kui.identify(b, text, test_id)
-	b.feedback.connect(func(sound: StringName, haptic: StringName) -> void:
-		brand.sfx.play_ui(sound)
-		brand.haptics.play(haptic, 0.3))
-	b.pressed.connect(go.bind(target))
-	return b
-
-
-func _build_mode() -> Control:
-	var page := _page(Strings.t("mode.title"), true)
-	var box := _box_of(page)
-	var help := Label.new()
-	help.text = Strings.t("mode.help")
-	help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	help.add_theme_color_override(&"font_color", Tokens.COLOR_THEME_DARK_TEXT_SECONDARY)
-	box.add_child(help)
-	_segmented = KuiSegmented.new()
-	_segmented.setup(Strings.t("mode.title"), [Strings.t("mode.creator"), Strings.t("mode.explorer"), Strings.t("mode.director")] as Array[String], "shell.mode", int(settings.mode))
-	_segmented.chosen.connect(_on_mode_chosen)
-	_segmented.feedback.connect(func(state: StringName) -> void: brand.play_state(state))
-	box.add_child(_segmented)
-	for m in BrandSettings.Mode.values():
-		var card := KuiCard.new()
-		card.title = "%s · %s" % [Strings.t("mode.%s" % ModePolicy.key(m)), Strings.t("mode.%s.age" % ModePolicy.key(m))]
-		box.add_child(card)
-		var blurb := Label.new()
-		blurb.text = Strings.t("mode.%s.blurb" % ModePolicy.key(m))
-		blurb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		blurb.add_theme_color_override(&"font_color", Tokens.COLOR_THEME_DARK_TEXT_SECONDARY)
-		card.ready.connect(func() -> void: card.content.add_child(blurb))
-	return page
-
-
 func choose_mode(m: BrandSettings.Mode) -> void:
 	settings.mode = m
 	settings.apply()
 	settings.save()
 	_refresh()
-
-
-func _on_mode_chosen(index: int, _value: String) -> void:
-	choose_mode(index as BrandSettings.Mode)
 
 
 func _build_settings() -> Control:
@@ -221,6 +176,12 @@ func _build_settings() -> Control:
 	hint.add_theme_color_override(&"font_color", Tokens.COLOR_THEME_DARK_TEXT_SECONDARY)
 	_settings_box.add_child(hint)
 	_build_hello_picker()
+	var checks := KuiButton.new()
+	checks.style = KuiButton.Style.SECONDARY
+	checks.text = Strings.t("settings.checks")
+	Kui.identify(checks, Strings.t("settings.checks"), "shell.settings.checks", Strings.t("settings.checks.hint"))
+	checks.pressed.connect(go.bind(CHECKS))
+	_settings_box.add_child(checks)
 	if A11y.apply_system_preferences():
 		var note := Label.new()
 		note.text = Strings.t("settings.motion.system")
@@ -289,7 +250,9 @@ func _commit() -> void:
 	_settings_box.add_child(_settings_message)
 
 
-func _build_studio() -> Control:
+## Testing screen: the assembly proof with the device checks panel (export
+## proof, benchmark) for checking a phone. Opened from Settings only.
+func _build_checks() -> Control:
 	var holder := Control.new()
 	holder.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	proof = AssemblyProof.new()
@@ -298,7 +261,7 @@ func _build_studio() -> Control:
 	var back_button := KuiButton.new()
 	back_button.style = KuiButton.Style.SECONDARY
 	back_button.text = Strings.t("nav.back")
-	Kui.identify(back_button, Strings.t("nav.back"), "shell.studio.back")
+	Kui.identify(back_button, Strings.t("nav.back"), "shell.checks.back")
 	back_button.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
 	back_button.offset_left = Tokens.SPACE_4
 	back_button.offset_top = Tokens.SPACE_4
@@ -307,7 +270,7 @@ func _build_studio() -> Control:
 	var checks := KuiButton.new()
 	checks.style = KuiButton.Style.SECONDARY
 	checks.text = Strings.t("nav.checks")
-	Kui.identify(checks, "Device checks", "shell.studio.checks")
+	Kui.identify(checks, "Device checks", "shell.checks.open")
 	checks.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	checks.offset_left = -96
 	checks.offset_top = Tokens.SPACE_4
@@ -318,7 +281,6 @@ func _build_studio() -> Control:
 		panel.closed.connect(panel.queue_free)
 		holder.add_child(panel))
 	holder.add_child(checks)
-	_studio_checks = checks
 	return holder
 
 
@@ -337,20 +299,6 @@ func _build_character_studio() -> Control:
 	back_button.offset_top = Tokens.SPACE_4
 	back_button.pressed.connect(back)
 	holder.add_child(back_button)
-	# Device checks live on the proof screen; this opens them from the dress-up screen.
-	var checks := KuiButton.new()
-	checks.style = KuiButton.Style.SECONDARY
-	checks.text = Strings.t("nav.checks")
-	Kui.identify(checks, "Device checks", "shell.character.checks")
-	checks.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	checks.offset_left = -96
-	checks.offset_top = Tokens.SPACE_4
-	checks.offset_right = -Tokens.SPACE_4
-	checks.pressed.connect(func() -> void:
-		go(STUDIO)
-		if _studio_checks != null:
-			_studio_checks.pressed.emit())
-	holder.add_child(checks)
 	return holder
 
 
