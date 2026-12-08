@@ -3,6 +3,13 @@ extends RefCounted
 ## Builds the Godot Theme for KUI components from generated Tokens only.
 
 
+## A token colour at a given opacity (glass tints, glows, hover fills).
+static func fade(c: Color, alpha: float) -> Color:
+	var out := c
+	out.a = alpha
+	return out
+
+
 static func box(fill: Color, radius: int, border: Color = Color.TRANSPARENT, border_width: int = 0) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = fill
