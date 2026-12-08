@@ -119,7 +119,7 @@
           "recolour": "body",
           "file": "res://assets/characters/parts/ears_cat.glb",
           "thumbnail": "res://assets/characters/thumbs/ears_cat.png",
-          "triangles": 468
+          "triangles": 460
         },
         {
           "id": "ears_mouse",
@@ -128,7 +128,7 @@
           "recolour": "body",
           "file": "res://assets/characters/parts/ears_mouse.glb",
           "thumbnail": "res://assets/characters/thumbs/ears_mouse.png",
-          "triangles": 552
+          "triangles": 546
         },
         {
           "id": "ears_puppy",
@@ -137,7 +137,7 @@
           "recolour": "body",
           "file": "res://assets/characters/parts/ears_puppy.glb",
           "thumbnail": "res://assets/characters/thumbs/ears_puppy.png",
-          "triangles": 288
+          "triangles": 304
         }
       ],
       "replaces": [

@@ -333,6 +333,7 @@ func _build_ui() -> void:
 	add_child(_stage_area)
 	_viewport = SubViewport.new()
 	_viewport.msaa_3d = Viewport.MSAA_4X
+	_viewport.own_world_3d = true  # each stage is its own 3D world: screens built side by side must not show each other's Kato or objects
 	_stage_area.add_child(_viewport)
 	stage = StudioStage.new(null, false)
 	_viewport.add_child(stage)

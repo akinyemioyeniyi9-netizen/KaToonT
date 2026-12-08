@@ -200,3 +200,21 @@ func test_say_hello_from_the_bar_waves_and_speaks_the_status() -> void:
 	s._hello.pressed.emit()
 	assert_str(String(s.last_feedback)).is_equal("hello")
 	assert_str(s._message.text).is_equal(HelloBubble.SPOKEN)
+
+
+## Seen on a phone: the Play stage, the Dress up stage and the Object Studio
+## shared one 3D world, so two Katos overlapped (patchy colour, doubled ears,
+## glasses on one eye) and a built object stood inside Kato's legs.
+func test_each_stage_has_its_own_3d_world() -> void:
+	var s := _studio()
+	await get_tree().process_frame
+	var vp := s.stage.get_viewport()
+	assert_bool(vp.own_world_3d).is_true()
+	var other := StudioStage.new()
+	var holder := SubViewport.new()
+	holder.own_world_3d = true
+	add_child(holder)
+	holder.add_child(other)
+	await get_tree().process_frame
+	assert_bool(other.get_world_3d() != s.stage.get_world_3d()).is_true()
+	holder.queue_free()
