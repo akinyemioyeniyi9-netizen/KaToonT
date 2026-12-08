@@ -94,7 +94,7 @@ def build() -> None:
     window = T.material("window", "#FFE2A0", 0.3, emit="#FFCB6B", emit_strength=9.0)
     walls = [T.material("w%d" % i, c, 0.4, coat=0.4) for i, c in enumerate(["#FF7FA8", "#4FC3F7", "#FFB74D", "#9C6BFF", "#5ED3A0"])]
     roofs = [T.material("r%d" % i, c, 0.35, coat=0.5) for i, c in enumerate(["#7A3BF2", "#E0457B", "#2C74F0", "#F2851F", "#B934D6"])]
-    water = T.material("water", "#BFE8FF", 0.05, emit="#9AD8FF", emit_strength=1.5, transmission=0.3)
+    water = T.material("water", "#5EC4FF", 0.05, emit="#7FD3FF", emit_strength=0.9, transmission=0.3)
     foam = T.material("foam", "#F4FBFF", 0.6, emit="#DDF3FF", emit_strength=0.8, sss=0.5)
     lamp = T.material("lamp", "#FFE3A0", 0.3, emit="#FFC46B", emit_strength=14.0)
     pole = T.material("pole", "#3A2A5E", 0.4, metal=0.6)
@@ -162,14 +162,16 @@ def build() -> None:
         if abs(x) < 4 and y < 13:
             continue
         tree(x, y, 0.4, random.uniform(0.9, 1.6), leaf if random.random() < 0.6 else leaf2, trunk)
-    # waterfall on the right cliff
-    bpy.ops.mesh.primitive_plane_add(size=1, location=(7.2, -3.9, -3.0), rotation=(math.pi / 2, 0, 0.55))
+    # waterfall over the front-left cliff, fed by a stream across the grass
+    rim_x = -7.0
+    rim_y = 8.0 - math.sqrt(13.0 ** 2 - rim_x ** 2) - 0.35
+    bpy.ops.mesh.primitive_plane_add(size=1, location=(rim_x, rim_y, -3.2), rotation=(math.pi / 2, 0, 0.5))
     wf = bpy.context.object
-    wf.scale = (1.6, 6.2, 1)
+    wf.scale = (1.3, 6.4, 1)
     T.link(wf, water)
-    T.capsule(Vector((5.8, -3.0, 0.05)), Vector((8.4, -4.9, 0.05)), 0.25, water)
+    T.capsule(Vector((-4.2, 3.0, 0.04)), Vector((rim_x, rim_y + 0.3, 0.04)), 0.32, water)
     for k in range(9):
-        T.sphere(random.uniform(0.5, 0.9), (7.2 + random.uniform(-1.4, 1.4), -4.6 + random.uniform(-0.6, 0.6), -6.0 + random.uniform(-0.2, 0.4)), foam, segs=24)
+        T.sphere(random.uniform(0.45, 0.8), (rim_x + random.uniform(-1.1, 1.1), rim_y - 0.4 + random.uniform(-0.5, 0.5), -6.3 + random.uniform(-0.2, 0.4)), foam, segs=24)
     # front rocks
     # clouds
     for _ in range(9):

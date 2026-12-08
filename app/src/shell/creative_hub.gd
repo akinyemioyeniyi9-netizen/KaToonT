@@ -139,19 +139,26 @@ func _tile(id: StringName, icon: StringName, colour: Color, target: StringName) 
 	b.add_theme_stylebox_override(&"focus", KuiTheme.focus_ring())
 	var art_path := TILE_ART % id
 	if ResourceLoader.exists(art_path):
+		# The art fills the tile and is masked to its rounded corners.
+		var mask := Panel.new()
+		mask.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		mask.clip_children = CanvasItem.CLIP_CHILDREN_ONLY
+		mask.add_theme_stylebox_override(&"panel", KuiTheme.box(colour, Tokens.RADIUS_PANEL - 3))
+		mask.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		mask.offset_left = 3
+		mask.offset_top = 3
+		mask.offset_right = -3
+		mask.offset_bottom = -3
 		var art := TextureRect.new()
 		art.texture = load(art_path)
 		art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 		art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		art.offset_left = 4
-		art.offset_top = 4
-		art.offset_right = -4
-		art.offset_bottom = -4
 		if target == &"":
 			art.modulate = KuiTheme.fade(Tokens.COLOR_LOGO_PEARL, 0.55)
-		b.add_child(art)
+		mask.add_child(art)
+		b.add_child(mask)
 	else:
 		var ic := KuiLineIcon.make(icon, 44.0, Tokens.COLOR_LOGO_PEARL)
 		ic.set_anchors_and_offsets_preset(Control.PRESET_CENTER, Control.PRESET_MODE_KEEP_SIZE)
@@ -305,7 +312,7 @@ func _layout() -> void:
 	_recent.size = Vector2(bar_w, recent_h)
 	var grid_w := bar_w
 	var tile := (grid_w - 2.0 * Tokens.SPACE_3) / 3.0
-	var tile_h := minf(tile * (0.5 if tablet else 0.92), 170.0)
+	var tile_h := minf(tile * (0.62 if tablet else 0.92), 190.0)
 	var grid_h := tile_h * 2.0 + Tokens.SPACE_3
 	_grid.position = Vector2(_bar.position.x, _recent.position.y - Tokens.SPACE_4 - grid_h)
 	_grid.size = Vector2(grid_w, grid_h)
@@ -321,7 +328,8 @@ func _layout() -> void:
 	if stage.is_inside_tree():
 		var was := BrandSettings.reduced_motion
 		BrandSettings.reduced_motion = true
-		stage.frame_to(1.0, 0.9 if tablet else 1.3, 40.0, _hero.size.y)
+		# Kato presents from the front left, close up (head and shoulders), as in the hub image.
+		stage.frame_to(1.45, 0.42 if tablet else 0.6, 0.0, _hero.size.y)
 		if stage.camera != null:
-			stage.camera.h_offset = 2.1 if tablet else 0.85
+			stage.camera.h_offset = 1.35 if tablet else 0.7
 		BrandSettings.reduced_motion = was
