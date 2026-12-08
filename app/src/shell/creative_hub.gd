@@ -11,6 +11,8 @@ signal open(screen: StringName)
 signal mode_picked(mode: int)
 signal feedback(state: StringName)
 
+const WORLD := "res://assets/hub/world.png"
+const TILE_ART := "res://assets/hub/tiles/%s.png"
 const MODES: Array = [["creator", &"sprout"], ["explorer", &"compass"], ["director", &"clapper"]]
 
 var stage: StudioStage
@@ -19,6 +21,8 @@ var tiles: Dictionary[StringName, Button] = {}
 var nav: Dictionary[StringName, Button] = {}
 
 var _bg: TextureRect
+var _world: TextureRect
+var _fade: TextureRect
 var _hero: SubViewportContainer
 var _top: Control
 var _grid: GridContainer
@@ -35,15 +39,33 @@ func _init() -> void:
 	_bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_bg.stretch_mode = TextureRect.STRETCH_SCALE
 	var grad := Gradient.new()
-	grad.set_color(0, Tokens.COLOR_LOGO_GROUND)
-	grad.set_color(1, Tokens.COLOR_STUDIO_CANVAS_TOP)
-	grad.add_point(0.55, Tokens.COLOR_STUDIO_CANVAS_BOTTOM.darkened(0.35))
+	grad.set_color(0, Tokens.COLOR_STUDIO_CANVAS_TOP)
+	grad.set_color(1, Tokens.COLOR_STUDIO_CANVAS_TOP.darkened(0.3))
 	var tex := GradientTexture2D.new()
 	tex.gradient = grad
 	tex.fill_from = Vector2(0.5, 0.0)
 	tex.fill_to = Vector2(0.5, 1.0)
 	_bg.texture = tex
 	add_child(_bg)
+	_world = TextureRect.new()
+	_world.texture = load(WORLD)
+	_world.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_world.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_world.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	add_child(_world)
+	_fade = TextureRect.new()
+	_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_fade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_fade.stretch_mode = TextureRect.STRETCH_SCALE
+	var fg := Gradient.new()
+	fg.set_color(0, KuiTheme.fade(Tokens.COLOR_STUDIO_CANVAS_TOP, 0.0))
+	fg.set_color(1, Tokens.COLOR_STUDIO_CANVAS_TOP)
+	var ft := GradientTexture2D.new()
+	ft.gradient = fg
+	ft.fill_from = Vector2(0.5, 0.0)
+	ft.fill_to = Vector2(0.5, 1.0)
+	_fade.texture = ft
+	add_child(_fade)
 	_build_hero()
 	_build_top()
 	_build_tiles()
@@ -65,6 +87,7 @@ func _build_hero() -> void:
 	_hero.add_child(vp)
 	stage = StudioStage.new()
 	vp.add_child(stage)
+	stage.ready.connect(stage.use_backdrop)
 	add_child(_hero)
 
 
@@ -114,9 +137,25 @@ func _tile(id: StringName, icon: StringName, colour: Color, target: StringName) 
 	b.add_theme_stylebox_override(&"pressed", down)
 	b.add_theme_stylebox_override(&"disabled", off)
 	b.add_theme_stylebox_override(&"focus", KuiTheme.focus_ring())
-	var ic := KuiLineIcon.make(icon, 44.0, Tokens.COLOR_LOGO_PEARL)
-	ic.set_anchors_and_offsets_preset(Control.PRESET_CENTER, Control.PRESET_MODE_KEEP_SIZE)
-	b.add_child(ic)
+	var art_path := TILE_ART % id
+	if ResourceLoader.exists(art_path):
+		var art := TextureRect.new()
+		art.texture = load(art_path)
+		art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		art.offset_left = 4
+		art.offset_top = 4
+		art.offset_right = -4
+		art.offset_bottom = -4
+		if target == &"":
+			art.modulate = KuiTheme.fade(Tokens.COLOR_LOGO_PEARL, 0.55)
+		b.add_child(art)
+	else:
+		var ic := KuiLineIcon.make(icon, 44.0, Tokens.COLOR_LOGO_PEARL)
+		ic.set_anchors_and_offsets_preset(Control.PRESET_CENTER, Control.PRESET_MODE_KEEP_SIZE)
+		b.add_child(ic)
 	if target == &"":
 		b.disabled = true
 		var soon := Label.new()
@@ -275,8 +314,14 @@ func _layout() -> void:
 	var hero_top := top_y + 56.0
 	_hero.position = Vector2(0, hero_top)
 	_hero.size = Vector2(w, maxf(_grid.position.y - hero_top + 30.0, 120.0))
+	_world.position = Vector2.ZERO
+	_world.size = Vector2(w, _grid.position.y + tile_h * 0.6)
+	_fade.position = Vector2(0, _grid.position.y - tile_h * 0.5)
+	_fade.size = Vector2(w, tile_h * 1.1)
 	if stage.is_inside_tree():
 		var was := BrandSettings.reduced_motion
 		BrandSettings.reduced_motion = true
-		stage.frame_to(1.0, 0.8 if tablet else 1.0, 0.0, _hero.size.y)
+		stage.frame_to(1.0, 0.9 if tablet else 1.3, 40.0, _hero.size.y)
+		if stage.camera != null:
+			stage.camera.h_offset = 2.1 if tablet else 0.85
 		BrandSettings.reduced_motion = was

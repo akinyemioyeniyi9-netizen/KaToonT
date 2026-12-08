@@ -215,3 +215,14 @@ func kato_screen_rect() -> Rect2:
 	for p: Vector3 in pts:
 		r = r.expand(to_screen(kato.global_transform * p))
 	return r
+
+
+## For a painted backdrop behind the stage (Creative Hub V2 hero): clear the
+## background so a transparent viewport shows the image behind, and hide the
+## plinth; Kato keeps his lights and contact shadow.
+func use_backdrop() -> void:
+	for c in get_children():
+		if c is WorldEnvironment:
+			(c as WorldEnvironment).environment.background_mode = Environment.BG_CLEAR_COLOR
+		elif c is MeshInstance3D and c != contact:
+			(c as MeshInstance3D).visible = false
