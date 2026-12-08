@@ -18,6 +18,8 @@ static func make(icon_name: StringName, spoken: String, test_id: String, diamete
 	b.add_theme_stylebox_override(&"normal", sb)
 	b.add_theme_stylebox_override(&"hover", sb)
 	b.add_theme_stylebox_override(&"pressed", down)
+	var off := KuiTheme.box(KuiTheme.fade(Tokens.COLOR_STUDIO_CONTROL, 0.45), Tokens.RADIUS_CAPSULE, KuiTheme.fade(Tokens.COLOR_STUDIO_GLASS_EDGE, 0.15), 1)
+	b.add_theme_stylebox_override(&"disabled", off)
 	b.add_theme_stylebox_override(&"focus", KuiTheme.focus_ring())
 	b.pressed.connect(func() -> void: b.feedback.emit(&"pressed"))
 	return b
