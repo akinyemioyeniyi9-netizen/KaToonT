@@ -30,7 +30,7 @@ func test_home_is_the_creative_hub() -> void:
 
 func test_tiles_open_their_studios() -> void:
 	var s := _shell()
-	for pair: Array in [[&"characters", AppShell.CHARACTER], [&"objects", AppShell.OBJECTS], [&"movie", AppShell.STUDIO]]:
+	for pair: Array in [[&"characters", AppShell.CHARACTER], [&"objects", AppShell.OBJECTS]]:
 		s.hub.tiles[pair[0]].pressed.emit()
 		assert_str(String(s.current)).is_equal(String(pair[1]))
 		s.back()
@@ -39,7 +39,7 @@ func test_tiles_open_their_studios() -> void:
 
 func test_unbuilt_studios_are_disabled_and_say_coming_soon() -> void:
 	var s := _shell()
-	for id: StringName in [&"worlds", &"motion", &"voice"]:
+	for id: StringName in [&"worlds", &"motion", &"voice", &"movie"]:
 		var t: Button = s.hub.tiles[id]
 		assert_bool(t.disabled).is_true()
 		assert_str(t.accessibility_description).is_equal(Strings.t("hub.soon"))
@@ -47,9 +47,7 @@ func test_unbuilt_studios_are_disabled_and_say_coming_soon() -> void:
 
 func test_navigation_bar_and_top_bar() -> void:
 	var s := _shell()
-	s.hub.nav[&"play"].pressed.emit()
-	assert_str(String(s.current)).is_equal(String(AppShell.STUDIO))
-	s.back()
+	assert_bool(s.hub.nav[&"play"].disabled).is_true()  # until the Movie Studio is built
 	s.hub.nav[&"library"].pressed.emit()
 	assert_str(String(s.current)).is_equal(String(AppShell.SHAPES))
 	s.back()

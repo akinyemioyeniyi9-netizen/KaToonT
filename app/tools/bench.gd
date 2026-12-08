@@ -23,7 +23,7 @@ func _run() -> void:
 	var runner := BenchRunner.new()
 	runner.seconds = seconds
 	var shell: AppShell = main.get_node("AppShell")
-	shell.go(AppShell.STUDIO)
+	shell.go(AppShell.CHECKS)
 	runner.proof = shell.proof
 	root.add_child(runner)
 	runner.start()

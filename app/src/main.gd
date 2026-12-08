@@ -18,7 +18,7 @@ func _ready() -> void:
 	add_child(shell)
 	move_child(shell, 0)
 	if OS.is_debug_build() and FileAccess.file_exists(BENCH_FLAG):
-		shell.go(AppShell.STUDIO)
+		shell.go(AppShell.CHECKS)
 		_start_device_bench(shell.proof)
 	if play_launch_identity:
 		var launch := LaunchScreen.new()

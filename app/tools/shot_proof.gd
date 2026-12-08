@@ -24,7 +24,7 @@ func _run() -> void:
 		await process_frame
 	root.get_texture().get_image().save_png(out + "/proof_before.png")
 	var shell: AppShell = main.get_node("AppShell")
-	shell.go(AppShell.STUDIO)
+	shell.go(AppShell.CHECKS)
 	var proof: AssemblyProof = shell.proof
 	proof.put_on("hat_crown")
 	for i in 60:

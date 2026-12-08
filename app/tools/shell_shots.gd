@@ -16,7 +16,7 @@ func _run() -> void:
 	var settings := UserSettings.new("user://shell_shots")
 	var shell := AppShell.new(settings)
 	root.add_child(shell)
-	for screen in [AppShell.HOME, AppShell.MODE, AppShell.SETTINGS, AppShell.STUDIO]:
+	for screen in [AppShell.HOME, AppShell.SETTINGS, AppShell.CHECKS]:
 		shell.go(screen) if screen != AppShell.HOME else null
 		for i in 25:
 			await process_frame

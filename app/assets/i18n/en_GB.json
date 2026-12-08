@@ -36,6 +36,8 @@
     "studio.title": "Dress up Kato",
     "settings.test_sound": "Play a test sound",
     "settings.test_sound.hint": "No sound? Check your phone's silent switch and volume.",
+    "settings.checks": "Device checks (for testing)",
+    "settings.checks.hint": "Runs the export proof and frame-rate check on this phone.",
     "settings.hello": "Kato's hello",
     "settings.hello.bright": "Bright",
     "settings.hello.bouncy": "Bouncy",

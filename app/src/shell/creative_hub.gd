@@ -188,7 +188,7 @@ func _build_tiles() -> void:
 	_grid.add_child(_tile(&"worlds", &"tree", Tokens.COLOR_STUDIO_TILE_WORLDS, &""))
 	_grid.add_child(_tile(&"motion", &"run", Tokens.COLOR_STUDIO_TILE_MOTION, &""))
 	_grid.add_child(_tile(&"voice", &"mic", Tokens.COLOR_STUDIO_TILE_VOICE, &""))
-	_grid.add_child(_tile(&"movie", &"clapper", Tokens.COLOR_STUDIO_TILE_MOVIE, AppShell.STUDIO))
+	_grid.add_child(_tile(&"movie", &"clapper", Tokens.COLOR_STUDIO_TILE_MOVIE, &""))
 	Kui.identify(tiles[&"objects"], Strings.t("hub.tile.objects"), "shell.objects")
 
 
@@ -260,7 +260,8 @@ func _build_bar() -> void:
 	glow.shadow_size = 16
 	_play.add_theme_stylebox_override(&"normal", glow)
 	_play.add_theme_stylebox_override(&"hover", glow)
-	_play.pressed.connect(func() -> void: open.emit(AppShell.STUDIO))
+	_play.disabled = true  # the Movie Studio is not built yet
+	_play.accessibility_description = Strings.t("hub.soon")
 	nav[&"play"] = _play
 	items[2] = _play
 	for b in items:
