@@ -229,7 +229,7 @@ ANATOMY = {
     "mouth": 1.538,
     "cheek": (0.175, 1.588),
     # Ears high on the sides of the head; the crest at the front of the crown.
-    "ear_ray": (Vector((0.62, 0.04, 2.20)), Vector((-0.62, 0.0, -0.52))),
+    "ear_ray": (Vector((0.75, 0.04, 2.0)), Vector((-1.0, 0.0, -0.35))),
     "crest_y": -0.10,
     # Felt tummy patch and the tail.
     "belly": (0.0, 0.99, 0.125, 0.145),
@@ -765,13 +765,16 @@ def build_hat_clapper(mats) -> bpy.types.Object:
     apply_all(hinge)
     assign(hinge, mats["gold"])
     clapper = join([slate, band, arm, hinge], "Hat_Clapper")
-    _seat(clapper, 0.17)
+    _seat(clapper, -0.07, 0.6)
     return clapper
 
 
-def _seat(obj: bpy.types.Object, depth: float) -> None:
-    """Sinks a hat `depth` into the head. Kato's crown is narrow, so a hat with a
-    wide rim must sit lower or it floats above the head (seen on device)."""
+def _seat(obj: bpy.types.Object, depth: float, scale: float = 1.0) -> None:
+    """Sizes a hat to Kato's head (`scale` about the socket; the hats were drawn
+    for the old head-sized body) and sinks it `depth` below the socket
+    (negative lifts it): a wide hat sits lower so it does not float above the
+    round head, a small one higher so it is not swallowed (seen on device)."""
+    obj.scale = (scale, scale, scale)
     obj.location.z -= depth
     apply_all(obj)
 
@@ -796,7 +799,7 @@ def build_hat_cap(mats) -> bpy.types.Object:
     apply_all(button)
     assign(button, mats["hat_accent"])
     cap = join([dome, brim, button], "Hat_Cap")
-    _seat(cap, 0.05)
+    _seat(cap, 0.14, 0.95)
     return cap
 
 
@@ -829,7 +832,7 @@ def build_hat_crown(mats) -> bpy.types.Object:
         assign(g, mats["gem"] if k % 2 else mats["hat_accent"])
         gems.append(g)
     crown_hat = join([crown] + gems, "Hat_Crown")
-    _seat(crown_hat, 0.04)
+    _seat(crown_hat, -0.03, 0.72)
     return crown_hat
 
 
@@ -854,7 +857,7 @@ def build_hat_bow(mats) -> bpy.types.Object:
     assign(knot, mats["hat_accent"])
     objs.append(knot)
     bow = join(objs, "Hat_Bow")
-    _seat(bow, 0.02)
+    _seat(bow, -0.02, 0.7)
     return bow
 
 
@@ -1004,7 +1007,7 @@ def build_rig(k: dict) -> bpy.types.Object:
     bone("head", (0, 0, 1.40), (0, 0, top.z), "chest")
     # The socket sits a little into the crown so hats seat, with a jaunty tilt.
     sock = top + Vector((0, 0, -0.10))
-    tilt = Quaternion((0, 1, 0), math.radians(9)) @ Quaternion((1, 0, 0), math.radians(-7))
+    tilt = Quaternion((0, 1, 0), math.radians(4)) @ Quaternion((1, 0, 0), math.radians(-3))
     bone("hat_socket", sock, sock + tilt @ Vector((0, 0, 0.3)), "head", deform=False)
     for side, s in (("L", 1), ("R", -1)):
         c, d = k["eye_pos"][side]

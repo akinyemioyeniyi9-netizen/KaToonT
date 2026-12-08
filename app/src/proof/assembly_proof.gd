@@ -88,6 +88,7 @@ func _build_ui() -> void:
 	column.add_child(stage_area)
 	_viewport = SubViewport.new()
 	_viewport.msaa_3d = Viewport.MSAA_4X
+	_viewport.own_world_3d = true  # each stage is its own 3D world: screens built side by side must not show each other's Kato or objects
 	_viewport.audio_listener_enable_3d = true
 	stage_area.add_child(_viewport)
 	stage = StudioStage.new(KatoView.new(catalog))
